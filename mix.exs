@@ -43,6 +43,7 @@ defmodule AshMdm.MixProject do
       {:ash_discrete_business_events, github: "lukegalea/ash_discrete_business_events"},
       {:spark, "~> 2.0"},
       {:jason, "~> 1.4"},
+      {:ash_provenance, github: "lukegalea/ash_provenance"},
       # Required by Spark.Formatter, which formats the DSL blocks.
       {:sourceror, "~> 1.7", only: [:dev, :test]}
     ]

@@ -36,7 +36,12 @@ and field rule, as plain change maps a host can render or store),
 `AshMdm.Changes` (content hash, version chain, run
 validation, activation), `AshMdm.Validations.ValidSurvivorship` (declared
 survivorship must name real strategies), `AshMdm.Survivorship` (the
-survivorship fold), `AshMdm.Match` (the match scorer), `AshMdm.Resolution` (the pure resolver planner).
+survivorship fold), `AshMdm.Match` (the match scorer), `AshMdm.Resolution` (the pure resolver planner),
+`AshMdm.Explain` (a golden value's and a match score's provenance on the
+[`ash_provenance`](https://github.com/lukegalea/ash_provenance) contract:
+PROV-DM steps and typed gaps, with compared values named only by keyed
+digests), `AshMdm.OriginRef` (the `origin_ref` keys every host reads the same
+way).
 
 ## The no-deploy guarantee
 
