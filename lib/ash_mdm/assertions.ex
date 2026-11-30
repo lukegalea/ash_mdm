@@ -108,19 +108,22 @@ defmodule AshMdm.Assertions do
   """
   @spec fold(map(), [map()], keyword()) :: %{merged: map(), provenance: map()}
   def fold(policy, assertions, opts \\ []) when is_map(policy) and is_list(assertions) do
-    policy |> standing(assertions, opts) |> Map.drop([:statements, :supporting])
+    policy |> standing(assertions, opts) |> Map.drop([:statements, :supporting, :competing])
   end
 
   @doc """
-  `fold/3`, plus `statements`: the assertion standing behind each attribute,
-  and `supporting`: for each attribute, every competing statement holding the
-  standing value, winner included, newest first.
+  `fold/3`, plus `statements`: the assertion standing behind each attribute;
+  `supporting`: for each attribute, every competing statement holding the
+  standing value, winner included, newest first; and `competing`: for each
+  attribute, every statement that competed for it, winner included, newest
+  first.
   """
   @spec standing(map(), [map()], keyword()) :: %{
           merged: map(),
           provenance: map(),
           statements: map(),
-          supporting: map()
+          supporting: map(),
+          competing: map()
         }
   def standing(policy, assertions, opts \\ []) when is_map(policy) and is_list(assertions) do
     depths = Keyword.get(opts, :depths, %{})
@@ -130,7 +133,7 @@ defmodule AshMdm.Assertions do
 
     case statements |> Enum.sort_by(&order_key(&1, depths, incumbent)) |> records(incumbent) do
       [] ->
-        %{merged: %{}, provenance: %{}, statements: %{}, supporting: %{}}
+        %{merged: %{}, provenance: %{}, statements: %{}, supporting: %{}, competing: %{}}
 
       records ->
         %{merged: merged, provenance: provenance, winners: winners} =
@@ -140,7 +143,9 @@ defmodule AshMdm.Assertions do
           merged: merged,
           provenance: enrich_provenance(provenance, winners),
           statements: Map.new(winners, fn {key, winner} -> {key, winner.record[key]} end),
-          supporting: supporting(statements, merged)
+          supporting: supporting(statements, merged),
+          competing:
+            statements |> Enum.sort_by(&recency/1, :desc) |> Enum.group_by(& &1.attribute)
         }
     end
   end
@@ -246,18 +251,26 @@ defmodule AshMdm.Assertions do
   defp micros(%DateTime{} = at), do: DateTime.to_unix(at, :microsecond)
   defp micros(_), do: 0
 
-  # Newest first, so a retraction that has itself been withdrawn is skipped
-  # before it can withdraw anything.
-  defp withdrawn_ids(assertions) do
+  @doc """
+  The statements an effective retraction withdraws, as
+  `%{withdrawn_id => retraction}`: exactly what `fold/3` leaves out for being
+  retracted. Retractions are walked newest first, so one that has itself been
+  withdrawn is skipped before it can withdraw anything, and a statement
+  retracted twice maps to the newer retraction.
+  """
+  @spec withdrawals([map()]) :: %{term() => map()}
+  def withdrawals(assertions) when is_list(assertions) do
     assertions
     |> Enum.filter(&(&1.origin_kind == :retraction and Map.get(&1, :band) in [nil, :admit]))
     |> Enum.sort_by(&recency/1, :desc)
-    |> Enum.reduce(MapSet.new(), fn retraction, withdrawn ->
-      if MapSet.member?(withdrawn, Map.get(retraction, :id)),
+    |> Enum.reduce(%{}, fn retraction, withdrawn ->
+      if Map.has_key?(withdrawn, Map.get(retraction, :id)),
         do: withdrawn,
-        else: MapSet.put(withdrawn, Map.get(retraction, :retracts_id))
+        else: Map.put_new(withdrawn, Map.get(retraction, :retracts_id), retraction)
     end)
   end
+
+  defp withdrawn_ids(assertions), do: assertions |> withdrawals() |> Map.keys() |> MapSet.new()
 
   defp supporting(statements, merged) do
     statements

@@ -182,6 +182,25 @@ natively; the package never assumes an actor model.
   its `postgres` block. Staged candidates and `:one_pair` are unchanged. A bulk
   upsert must not carry one pair twice in a batch, in either order: Postgres
   refuses the whole batch.
+- `AshMdm.Explain.statement/4` explains a golden attribute and
+  `AshMdm.Explain.match/3` a match candidate's score, as an
+  `AshProvenance.Explanation`. Neither reads anything: read every record as
+  the reader and pass it, or `:unreadable`, `nil`, `{:erased, receipt}` or
+  `{:error, reason}`, each of which becomes a typed gap. Pass a hidden field as
+  `%Ash.ForbiddenField{}` or `:masked`, never as nil, which would read as
+  absent. Pass every assertion the fold reads, all attributes and the whole
+  merge chain, with the same `depths:` and `incumbent:` the host folds with,
+  or the answer explains a different value.
+- A competing statement is shown by origin kind, source and date, never its
+  value. A compared value is never shown: pass `digest:` a function that keys
+  it under the subject's erasure scope (`{:ok, %{scope:, digest:}}`), and key
+  both sides of a candidate under one scope. Return `:erased` once that key is
+  gone. Never return an unkeyed hash: it is refused.
+- Write `origin_ref` with the keys in `AshMdm.OriginRef` (`source_record_id`,
+  `source_object_id`, `staged_record_id`, `projector`, `correlation_id`,
+  `held`, `source`). Other keys are allowed and never reach an explanation.
+  Pass `readable?:` to `statement/4` so a source record the reader may not
+  read is an `:unreadable` gap rather than an address.
 - Merging golden records is host code; the package neither merges nor
   deletes rows. The mapping validator skips the CDM merge columns (`merged`,
   `master_id`) along with the other system columns when it checks total
