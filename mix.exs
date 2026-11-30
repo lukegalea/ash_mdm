@@ -45,7 +45,11 @@ defmodule AshMdm.MixProject do
       {:jason, "~> 1.4"},
       {:ash_provenance, github: "lukegalea/ash_provenance"},
       # Required by Spark.Formatter, which formats the DSL blocks.
-      {:sourceror, "~> 1.7", only: [:dev, :test]}
+      {:sourceror, "~> 1.7", only: [:dev, :test]},
+      # Dev-and-test-only: the laws judge (`mix ash_agent.laws`), run by
+      # scripts/iron-laws.sh in CI. runtime: false keeps it out of consumers'
+      # dependency graphs.
+      {:ash_agent_tools, github: "lukegalea/ash_agent_tools", only: [:dev, :test], runtime: false}
     ]
   end
 
