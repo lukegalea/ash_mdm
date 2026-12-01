@@ -176,7 +176,9 @@ defmodule AshMdm.Mapping.LifecycleTest do
   test "an unknown survivorship strategy is refused at activation" do
     alias AshMdm.Fixtures.MatchRuleSet
 
-    rules = [%{"name" => "email_exact", "kind" => "exact", "fields" => ["email"], "weight" => 1.0}]
+    rules = [
+      %{"name" => "email_exact", "kind" => "exact", "fields" => ["email"], "weight" => 1.0}
+    ]
 
     draft =
       MatchRuleSet
