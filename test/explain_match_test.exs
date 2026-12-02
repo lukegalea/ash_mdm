@@ -171,7 +171,7 @@ defmodule AshMdm.ExplainMatchTest do
       assert used_for(explanation, "golden", "name").value == :masked
     end
 
-    test "a digest whose scope key is gone is an erased gap, not a step" do
+    test "a digest whose scope key is gone names the value without a digest, never as erased" do
       digest = fn
         "ada@example.com" -> {:erased, "person_erasure:e-2"}
         value -> keyed(value)
@@ -179,13 +179,25 @@ defmodule AshMdm.ExplainMatchTest do
 
       explanation = explain(%{}, digest: digest)
 
-      erased = Enum.filter(explanation.gaps, &(&1.kind == :erased))
-      assert length(erased) == 2
-      assert Enum.all?(erased, &(&1.receipt == "person_erasure:e-2"))
-      assert used_for(explanation, "staged", "email") == nil
+      # The records are intact; only the key is gone. No erased gap, no receipt.
+      assert Enum.filter(explanation.gaps, &(&1.kind == :erased)) == []
+      refute everything(explanation) =~ "person_erasure:e-2"
 
-      assert %{kind: :erased, receipt: nil} =
-               hd(explain(%{}, digest: fn _ -> :erased end).gaps)
+      for side <- ["staged", "golden"] do
+        step = used_for(explanation, side, "email")
+        assert step.entity.content_digest == nil
+        assert step.value == nil
+        assert step.summary =~ "cannot be named: its key went with the erased golden"
+      end
+
+      # The other compared values are keyed as before.
+      assert %{digest: _} = used_for(explanation, "staged", "name").entity.content_digest
+      refute_plaintext(explanation)
+
+      bare = explain(%{}, digest: fn _ -> :erased end)
+      assert bare.gaps == []
+      assert [_ | _] = bare_used = used(bare)
+      assert Enum.all?(bare_used, &(&1.entity.content_digest == nil))
     end
 
     test "a digest that fails is a failed gap" do

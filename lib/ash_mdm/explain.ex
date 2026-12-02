@@ -34,10 +34,15 @@ defmodule AshMdm.Explain do
       a compared value --was_derived_from--> the record's field
 
   A compared value is never in the answer. With the `:digest` option it is
-  named by a digest the host keys under the subject's erasure scope, carried
+  named by a digest the host keys under the golden's erasure scope, carried
   as the compared value's `content_digest`, so two equal compared values show
   equal digests until that scope's key is destroyed. Key both sides of a
-  candidate under one scope, or equal values will not show equal digests.
+  candidate under that one scope, or equal values will not show equal digests.
+  Once the key is destroyed, a compared value on a record that is still there
+  is named without a digest, and its step says it cannot be named because its
+  key went with the erased golden: the record and its value are intact, so it
+  is not an `:erased` gap. An erased record is passed as `{:erased, receipt}`
+  (below), and that is the `:erased` gap.
   The compared values are those of the records as passed, which may have
   changed since the candidate was scored; the score and the rule
   contributions are as recorded.
@@ -79,17 +84,20 @@ defmodule AshMdm.Explain do
     * `:policy` - the survivorship policy when there is no rule set, or the
       rule set has none; default `%{}`.
     * `:depths`, `:incumbent` - passed to `AshMdm.Assertions.standing/3`.
-    * `:readable?` - `(AshProvenance.Address.t() -> boolean())`, whether the
-      reader may read a record an `origin_ref` names. One they may not is a
-      `:unreadable` gap. Default: every one is readable.
+    * `:readable?` - `(AshProvenance.Address.t() -> true | false | {:error, reason})`,
+      whether the reader may read a record an `origin_ref` names. `true` lets it
+      through; `{:error, reason}`, when the read itself failed (not refused,
+      not missing), is a `:failed` gap, and `reason` is never copied; anything
+      else is a `:unreadable` gap. Default: every one is readable.
 
   `match/3` also takes:
 
     * `:digest` - `(compared_value -> result)`, called for each present
       compared value, where `result` is `{:ok, %{scope: scope, digest: hex}}`
-      (a 64-character lower-case hex digest keyed under the subject's erasure
-      scope), `:erased` or `{:erased, receipt}` (the scope's key is gone: an
-      `:erased` gap), or `{:error, reason}` (a `:failed` gap). Without it a
+      (a 64-character lower-case hex digest keyed under the golden's erasure
+      scope), `:erased` or `{:erased, receipt}` (the scope's key is gone: the
+      value is named without a digest, and its step says its key went with the
+      erased golden), or `{:error, reason}` (a `:failed` gap). Without it a
       compared value is named with no digest.
   """
 
@@ -315,18 +323,27 @@ defmodule AshMdm.Explain do
     |> Enum.reduce({[], []}, fn {relation, type, id}, {steps, gaps} ->
       antecedent = address(ctx, type, id, nil)
 
-      if ctx.readable?.(antecedent) == true do
-        step =
-          Step.new!(
-            relation: relation,
-            entity: entity,
-            antecedent: antecedent,
-            granularity: :record
-          )
+      case ctx.readable?.(antecedent) do
+        true ->
+          step =
+            Step.new!(
+              relation: relation,
+              entity: entity,
+              antecedent: antecedent,
+              granularity: :record
+            )
 
-        {[step | steps], gaps}
-      else
-        {steps, [Gap.new!(kind: :unreadable, of: subject) | gaps]}
+          {[step | steps], gaps}
+
+        # The read failed: not "not yours", and the reason is never copied.
+        {:error, _reason} ->
+          failed =
+            gap(:failed, subject, "a record this statement's origin names could not be read")
+
+          {steps, [failed | gaps]}
+
+        _refused_or_missing ->
+          {steps, [Gap.new!(kind: :unreadable, of: subject) | gaps]}
       end
     end)
     |> then(fn {steps, gaps} -> {Enum.reverse(steps), Enum.reverse(gaps)} end)
@@ -521,8 +538,8 @@ defmodule AshMdm.Explain do
       {:ok, ref} ->
         {compared_steps(scoring, side, ref, field, rule, entry, state, ctx), []}
 
-      {:gap, kind, receipt} ->
-        {[], [gap_with_receipt(kind, scoring.subject, receipt, side, field)]}
+      :failed ->
+        {[], [digest_failed(scoring.subject, side, field)]}
     end
   end
 
@@ -534,16 +551,13 @@ defmodule AshMdm.Explain do
       end
 
     case state do
-      {:erased, receipt} ->
-        {:gap, :erased, receipt}
-
       :failed ->
-        {:gap, :failed, nil}
+        :failed
 
       _ ->
         case EntityRef.new(resource: ctx.types.compared, id: id, content_digest: digest) do
           {:ok, ref} -> {:ok, ref}
-          {:error, _} -> {:gap, :failed, nil}
+          {:error, _} -> :failed
         end
     end
   end
@@ -581,6 +595,7 @@ defmodule AshMdm.Explain do
         :absent -> "absent"
         {:digest, nil} -> "present"
         {:digest, _} -> "a keyed digest"
+        :key_erased -> "present, but it cannot be named: its key went with the erased golden"
       end
   end
 
@@ -594,22 +609,15 @@ defmodule AshMdm.Explain do
   defp digest(fun, compared) when is_function(fun, 1) do
     case fun.(compared) do
       {:ok, %{scope: _, digest: _} = digest} -> {:digest, digest}
-      :erased -> {:erased, nil}
-      {:erased, receipt} -> {:erased, receipt}
+      # The key is gone, the record is not: named without a digest, never
+      # reported as an erased value.
+      :erased -> :key_erased
+      {:erased, _receipt} -> :key_erased
       _error -> :failed
     end
   end
 
-  defp gap_with_receipt(:erased, subject, receipt, side, field) do
-    Gap.new!(
-      kind: :erased,
-      of: subject,
-      receipt: receipt,
-      summary: "the #{field} value on the #{side.name} record was erased"
-    )
-  end
-
-  defp gap_with_receipt(:failed, subject, _receipt, side, field) do
+  defp digest_failed(subject, side, field) do
     gap(:failed, subject, "the #{field} value on the #{side.name} record could not be digested")
   end
 
