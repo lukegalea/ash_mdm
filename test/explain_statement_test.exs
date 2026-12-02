@@ -159,6 +159,19 @@ defmodule AshMdm.ExplainStatementTest do
       refute everything(explanation) =~ "sr-a"
     end
 
+    test "a source whose read failed is a failed gap, not unreadable, and copies no reason" do
+      explanation =
+        explain([assertion("a", "name", "Ada")],
+          readable?: fn _address -> {:error, "db timeout at pg-secret-host"} end
+        )
+
+      refute :had_primary_source in relations(explanation)
+      assert [%{kind: :failed, summary: summary}] = explanation.gaps
+      assert summary =~ "could not be read"
+      refute everything(explanation) =~ "pg-secret-host"
+      refute everything(explanation) =~ "sr-a"
+    end
+
     test "only a readable? that answers true lets a source through" do
       explanation = explain([assertion("a", "name", "Ada")], readable?: fn _address -> :yes end)
 

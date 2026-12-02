@@ -193,9 +193,13 @@ natively; the package never assumes an actor model.
   or the answer explains a different value.
 - A competing statement is shown by origin kind, source and date, never its
   value. A compared value is never shown: pass `digest:` a function that keys
-  it under the subject's erasure scope (`{:ok, %{scope:, digest:}}`), and key
-  both sides of a candidate under one scope. Return `:erased` once that key is
-  gone. Never return an unkeyed hash: it is refused.
+  it under the golden's erasure scope (`{:ok, %{scope:, digest:}}`), and key
+  both sides of a candidate under that one scope. Return `:erased` once that
+  key is gone: the value is then named without a digest, as one whose key
+  went with the erased golden, not as an erased value (pass an erased record
+  itself as `{:erased, receipt}`). Never return an unkeyed hash: it is refused.
+- `readable?:` answers `true`, `false`, or `{:error, reason}` when the read
+  failed (a `:failed` gap rather than `:unreadable`; `reason` is never copied).
 - Write `origin_ref` with the keys in `AshMdm.OriginRef` (`source_record_id`,
   `source_object_id`, `staged_record_id`, `projector`, `correlation_id`,
   `held`, `source`). Other keys are allowed and never reach an explanation.
