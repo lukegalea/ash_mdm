@@ -45,10 +45,14 @@ defmodule AshMdm.Resolution.Validator do
   defp list(field, value) when is_list(value) do
     if Enum.all?(value, &(is_binary(&1) and String.trim(&1) != "")),
       do: [],
-      else: [%{check: :"bad_#{field}"}]
+      else: [%{check: bad_check(field)}]
   end
 
-  defp list(field, _value), do: [%{check: :"bad_#{field}"}]
+  defp list(field, _value), do: [%{check: bad_check(field)}]
+
+  # One clause per list field the resolver declares, so no atom is built at runtime.
+  defp bad_check(:produces), do: :bad_produces
+  defp bad_check(:requires), do: :bad_requires
 
   defp empty_produces(produces) when produces in [nil, []], do: [%{check: :empty_produces}]
   defp empty_produces(_produces), do: []

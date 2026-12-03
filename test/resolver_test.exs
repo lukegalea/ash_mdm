@@ -360,6 +360,7 @@ defmodule AshMdm.Resolution.ValidatorTest do
   test "malformed requires" do
     assert :bad_requires in checks(%{requires: [""]})
     assert :bad_requires in checks(%{requires: "name"})
+    assert :bad_requires in checks(%{requires: [:name]})
   end
 
   test "missing produces is empty produces" do
