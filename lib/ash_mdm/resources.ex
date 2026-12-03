@@ -132,6 +132,7 @@ defmodule AshMdm.Resources do
         do: [:organization_id, :direction, :source, :stream, :target_resource],
         else: [:direction, :source, :stream, :target_resource]
 
+    # law-10: compile-time — one index name per table given to the macro
     index_name = :"#{table}_one_active"
 
     quote location: :keep do
