@@ -38,6 +38,33 @@ defmodule AshMdm.Tuning do
   rescaled.
   Each report entry says which happened: `rescaled` and `scale`, the factor
   applied or nil.
+
+  ## Under `independent`
+
+  A rule set that combines evidence as independent probabilities
+  (`combine: "independent"`, `AshMdm.Match.score/4`) reads each weight as the
+  probability that the rule's agreement alone means one entity, so
+  `propose/3` proposes that probability instead of a log-odds weight:
+
+      p = (agreed matches + 0.5) / (agreed pairs + 1)
+
+  the share of the labelled pairs the rule agreed on that a person judged a
+  match, smoothed by half a pair as above so it lies strictly in (0, 1)
+  (rounded to four places and kept within [0.0001, 0.9999]). A rule that
+  agreed on fewer than 10 labelled pairs keeps what it had. Nothing is
+  floored or rescaled: a probability is not relative to the other rules.
+
+  The share is `P(match | agreed)` over the labelled pairs, so it depends on
+  their mix. Label pairs as the blocker produced them, not a hand-picked
+  balance of matches and non-matches, or every proposed probability moves
+  with the balance.
+
+  ## Conflicts and guards
+
+  A conflict rule has a factor, not a weight: tuning leaves it as written,
+  with the status `:not_tuned`. A rule its guard switched off on a pair (the
+  explanation's `"suppressed"`) said nothing about that pair, like a missing
+  one.
   """
 
   @agreement Decimal.new("0.85")
@@ -50,20 +77,37 @@ defmodule AshMdm.Tuning do
   Takes the current rules and judged pairs, and returns
   `%{rules: [...], report: [...]}` in rule order. Verdicts other than
   `:match` and `:non_match` are ignored. A report entry's `status` is
-  `:proposed`, `:floored` or `:insufficient_labels`, and `rescaled` and
-  `scale` say whether its weight was rescaled against rules that kept theirs.
+  `:proposed`, `:floored`,
+  `:insufficient_labels` or `:not_tuned` (a conflict rule), and `rescaled`
+  and `scale` say whether its weight was rescaled against rules that kept
+  theirs. `agreed` counts the labelled pairs the rule agreed on.
+
+  `combine:` is the rule set's combine; under `"independent"` the proposals
+  are probabilities (see the module doc). Any other value than
+  `"weighted_mean"` (the default, also for nil) and `"independent"` raises
+  `ArgumentError`.
   """
-  @spec propose([map()], [labelled()]) :: %{rules: [map()], report: [map()]}
-  def propose(rules, labelled) when is_list(rules) and is_list(labelled) do
+  @spec propose([map()], [labelled()], keyword()) :: %{rules: [map()], report: [map()]}
+  def propose(rules, labelled, opts \\ []) when is_list(rules) and is_list(labelled) do
     {matches, non_matches} =
       labelled
       |> Enum.filter(&(&1.verdict in [:match, :non_match]))
       |> Enum.split_with(&(&1.verdict == :match))
 
+    {tune, rescale} =
+      case Keyword.get(opts, :combine) do
+        combine when combine in [nil, "weighted_mean"] -> {&tune/3, &rescale/1}
+        "independent" -> {&tune_probability/3, & &1}
+        other -> raise ArgumentError, "unknown combine #{inspect(other)}"
+      end
+
     {proposed, report} =
       rules
-      |> Enum.map(&tune(&1, tally(&1, matches), tally(&1, non_matches)))
-      |> rescale()
+      |> Enum.map(fn
+        %{"kind" => "conflict"} = rule -> {rule, not_tuned(rule)}
+        rule -> tune.(rule, tally(rule, matches), tally(rule, non_matches))
+      end)
+      |> rescale.()
       |> Enum.unzip()
 
     %{rules: proposed, report: report}
@@ -79,6 +123,7 @@ defmodule AshMdm.Tuning do
   end
 
   defp observed?(%{"missing" => true}), do: false
+  defp observed?(%{"suppressed" => true}), do: false
   defp observed?(entry), do: is_map(entry)
 
   defp agrees?(%{"c" => contribution}) do
@@ -104,8 +149,22 @@ defmodule AshMdm.Tuning do
     {Map.put(rule, "weight", weight), entry(rule, status, weight, m, u)}
   end
 
+  # P(match | agreed) over the labelled pairs, smoothed by half a pair.
+  defp tune_probability(rule, {agreed_matches, _} = m, {agreed_non_matches, _} = u) do
+    agreed = agreed_matches + agreed_non_matches
+
+    if agreed < @min_labels do
+      {rule, entry(rule, :insufficient_labels, rule["weight"], m, u)}
+    else
+      p = ((agreed_matches + 0.5) / (agreed + 1)) |> Float.round(4) |> max(0.0001) |> min(0.9999)
+
+      {Map.put(rule, "weight", p), entry(rule, :proposed, p, m, u)}
+    end
+  end
+
   defp rescale(results) do
-    {kept, tuned} = Enum.split_with(results, &insufficient?/1)
+    weighted = Enum.reject(results, &not_tuned?/1)
+    {kept, tuned} = Enum.split_with(weighted, &insufficient?/1)
     earned = Enum.reject(tuned, &floored?/1)
 
     if kept == [] or earned == [],
@@ -114,6 +173,8 @@ defmodule AshMdm.Tuning do
   end
 
   defp insufficient?({_rule, entry}), do: entry.status == :insufficient_labels
+
+  defp not_tuned?({_rule, entry}), do: entry.status == :not_tuned
 
   defp floored?({_rule, entry}), do: entry.status == :floored
 
@@ -130,7 +191,7 @@ defmodule AshMdm.Tuning do
   defp prior_weight(_missing), do: 1.0
 
   defp rescaled({_rule, %{status: status}} = kept, _scale)
-       when status in [:insufficient_labels, :floored],
+       when status in [:insufficient_labels, :floored, :not_tuned],
        do: kept
 
   defp rescaled({rule, entry}, scale) do
@@ -144,7 +205,7 @@ defmodule AshMdm.Tuning do
 
   defp rate({agreed, observed}), do: (agreed + 0.5) / (observed + 1)
 
-  defp entry(rule, status, weight_after, {_, matches} = m, {_, non_matches} = u) do
+  defp entry(rule, status, weight_after, {agreed_m, matches} = m, {agreed_u, non_matches} = u) do
     %{
       rule: rule["name"],
       status: status,
@@ -154,8 +215,13 @@ defmodule AshMdm.Tuning do
       u: Float.round(rate(u), 4),
       matches: matches,
       non_matches: non_matches,
+      agreed: agreed_m + agreed_u,
       rescaled: false,
       scale: nil
     }
+  end
+
+  defp not_tuned(rule) do
+    %{entry(rule, :not_tuned, rule["weight"], {0, 0}, {0, 0}) | m: nil, u: nil}
   end
 end

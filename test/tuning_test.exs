@@ -230,6 +230,74 @@ defmodule AshMdm.TuningTest do
     assert [%{"name" => "name", "algorithm" => "jaro"}, %{"name" => "email"}] = result.rules
   end
 
+  describe "under independent" do
+    @p_email %{"name" => "email", "kind" => "exact", "fields" => ["email"], "weight" => 0.5}
+
+    defp independent(rules, labelled), do: Tuning.propose(rules, labelled, combine: "independent")
+
+    test "proposes the smoothed share of agreed pairs judged a match" do
+      # agreed on 18 matches and 2 non-matches: (18 + 0.5) / (20 + 1)
+      result = independent([@p_email], balanced("email", 18, 2))
+
+      assert weight_of(result, "email") == Float.round(18.5 / 21, 4)
+      assert %{status: :proposed, agreed: 20, rescaled: false} = report_for(result, "email")
+    end
+
+    test "a probability stays strictly inside (0, 1), however one-sided the labels" do
+      always = independent([@p_email], pairs(5000, :match, [{"email", @one}]))
+      never = independent([@p_email], pairs(5000, :non_match, [{"email", @one}]))
+
+      assert weight_of(always, "email") == 0.9999
+      assert weight_of(never, "email") == 0.0001
+    end
+
+    test "a rule that agreed on fewer than ten labelled pairs keeps its probability" do
+      result = independent([@p_email], balanced("email", 5, 4))
+
+      assert weight_of(result, "email") == 0.5
+      assert report_for(result, "email").status == :insufficient_labels
+    end
+
+    test "nothing is rescaled against rules that kept theirs" do
+      kept = %{"name" => "kept", "kind" => "exact", "fields" => ["x"], "weight" => 0.3}
+      result = independent([@p_email, kept], balanced("email", 18, 2))
+
+      assert weight_of(result, "email") == Float.round(18.5 / 21, 4)
+      assert weight_of(result, "kept") == 0.3
+    end
+
+    test "a suppressed rule says nothing about the pair" do
+      suppressed = %{"w" => 1, "c" => @one, "suppressed" => true}
+
+      labelled =
+        balanced("email", 18, 2) ++
+          List.duplicate(%{verdict: :non_match, explanation: %{"email" => suppressed}}, 50)
+
+      assert weight_of(independent([@p_email], labelled), "email") == Float.round(18.5 / 21, 4)
+    end
+
+    test "an unknown combine raises" do
+      assert_raise ArgumentError, fn -> Tuning.propose([@p_email], [], combine: "mean") end
+    end
+  end
+
+  test "a conflict rule keeps its factor and does not join a rescale" do
+    conflict = %{
+      "name" => "state_conflict",
+      "kind" => "conflict",
+      "field" => "s",
+      "factor" => 0.6
+    }
+
+    with_conflict = Tuning.propose([@email, conflict], balanced("email", 18, 2))
+    without = Tuning.propose([@email], balanced("email", 18, 2))
+
+    assert Enum.at(with_conflict.rules, 1) == conflict
+    assert %{status: :not_tuned, m: nil, u: nil} = report_for(with_conflict, "state_conflict")
+    assert weight_of(with_conflict, "email") == weight_of(without, "email")
+    refute report_for(with_conflict, "email").rescaled
+  end
+
   describe "a proposal as a new version" do
     @describetag :db
 
