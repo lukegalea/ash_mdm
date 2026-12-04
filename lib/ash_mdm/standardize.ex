@@ -18,6 +18,21 @@ defmodule AshMdm.Standardize do
       and returns nil for anything else. An invalid identifier is an absent
       one: it is never evidence of a match.
 
+    * `tokens` turns prose into its distinct words, sorted and joined by one
+      space, so two sentences with the same words in another order compare
+      equal. Under the rule's `"locale"` it drops that language's stop words
+      and reduces each word to its stem, so `The vendors encrypted data`
+      and `Vendor encrypts the data` are both `data encrypt vendor`.
+      Negations are not stop words: `not` survives, and `don't` becomes
+      `do not`, so a negated sentence keeps a word that says so. A rule
+      without a locale, or with one this module has no list for, only
+      splits the words: it never guesses a language. A sentence of nothing
+      but stop words is absent. `tokens` comes last in the list, and an
+      `overlap` rule compares its words as a set.
+
+  `locales/0` lists the locales `tokens` knows: `"en"` (the Snowball English
+  stop list without its negations, and the Porter2 stemmer).
+
   A name that is nothing but a legal form keeps it, so `Limited` stays a name
   and doesn't become a blank that disagrees with every other record.
 
@@ -25,7 +40,10 @@ defmodule AshMdm.Standardize do
   in too many business names to be a legal form.
   """
 
-  @standardizers ~w(unaccent legal_suffix lei)
+  alias AshMdm.Standardize.English
+
+  @standardizers ~w(unaccent legal_suffix lei tokens)
+  @locales ~w(en)
   @dotted_spa "s.p.a"
 
   # Longest first, so a phrase is removed before any word inside it.
@@ -66,13 +84,45 @@ defmodule AshMdm.Standardize do
   @doc "The closed vocabulary."
   def standardizers, do: @standardizers
 
-  @doc "Runs the named standardizers in order. Nil stays nil."
-  @spec run(String.t() | nil, [String.t()]) :: String.t() | nil
-  def run(value, names) when is_list(names) do
+  @doc "The locales the `tokens` standardizer has stop words and a stemmer for."
+  @spec locales() :: [String.t()]
+  def locales, do: @locales
+
+  @doc """
+  Runs the named standardizers in order. Nil stays nil.
+
+  `locale:` is the language `tokens` reads its words in; see the module doc.
+
+      iex> AshMdm.Standardize.run("do you enforce mfa for all administrators?", ["tokens"], locale: "en")
+      "administr enforc mfa"
+  """
+  @spec run(String.t() | nil, [String.t()], keyword()) :: String.t() | nil
+  def run(value, names, opts \\ []) when is_list(names) and is_list(opts) do
     Enum.reduce(names, value, fn
       _name, nil -> nil
+      "tokens", acc -> tokens(acc, opts[:locale])
       name, acc -> standardize(name, acc)
     end)
+  end
+
+  # Letters, their marks and digits, with an apostrophe allowed inside a
+  # word. Marks belong to the word: Devanagari vowel signs are marks.
+  defp tokens(value, locale) do
+    words =
+      ~r/[\p{L}\p{M}\p{N}]+(?:'[\p{L}\p{M}\p{N}]+)*/u
+      |> Regex.scan(String.replace(value, ["\u2019", "\u02BC"], "'"))
+      |> List.flatten()
+
+    words =
+      case locale do
+        "en" -> English.tokens(words)
+        _no_list -> words
+      end
+
+    case words |> Enum.uniq() |> Enum.sort() do
+      [] -> nil
+      distinct -> Enum.join(distinct, " ")
+    end
   end
 
   defp standardize("unaccent", value) do

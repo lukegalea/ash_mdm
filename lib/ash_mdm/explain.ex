@@ -580,7 +580,7 @@ defmodule AshMdm.Explain do
         antecedent: address(ctx, side.type, side.id, field),
         plan: scoring.plan,
         granularity: :value,
-        summary: clip(standardize_summary(entry["standardize"]))
+        summary: clip(standardize_summary(entry["standardize"], entry["locale"]))
       )
 
     [used, derived]
@@ -599,10 +599,13 @@ defmodule AshMdm.Explain do
       end
   end
 
-  defp standardize_summary([_ | _] = standardizers),
+  defp standardize_summary([_ | _] = standardizers, locale) when is_binary(locale),
+    do: standardize_summary(standardizers, nil) <> " (locale #{locale})"
+
+  defp standardize_summary([_ | _] = standardizers, _no_locale),
     do: "trimmed, lower-cased, then " <> Enum.join(standardizers, ", ")
 
-  defp standardize_summary(_none), do: "trimmed and lower-cased"
+  defp standardize_summary(_none, _locale), do: "trimmed and lower-cased"
 
   defp digest(nil, _compared), do: {:digest, nil}
 

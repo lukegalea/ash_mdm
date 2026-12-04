@@ -163,6 +163,17 @@ natively; the package never assumes an actor model.
   missing, not agreement, including one a standardizer has emptied.
   `legal_suffix` strips the Italian form only as dotted `S.p.A.`; bare `spa` is
   a word.
+- To match prose (a question against a catalogue item), end a rule's
+  `standardize` with `tokens` and give the rule `"locale"`: the field becomes
+  its distinct words, stop words dropped and stemmed (`AshMdm.Standardize.locales/0`;
+  `"en"` today). An `overlap` rule with `"measure" => "jaccard"` compares the
+  word sets. Negations are kept, so a `conflict` rule over the same tokens
+  catches `not`. Without a locale `tokens` only splits words; `:activate`
+  refuses an unknown locale, a locale without `tokens`, and a standardizer
+  after `tokens`. The rule's explanation entry carries `"tokens"`, each
+  field's staged and golden word lists.
+- `score/3` reads two plain maps, so the second may be any reference row (a
+  catalogue item, say), not only a golden record.
 - A rule set's `combine` is `weighted_mean` (the default, `Σ w·c / Σ w`) or
   `independent` (`1 − Π(1 − w·c)`, each weight the probability that the
   rule's agreement alone means one entity). Score with the rule set,

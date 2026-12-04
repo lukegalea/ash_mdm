@@ -46,6 +46,27 @@ defmodule AshMdm.MatchRuleActivationTest do
     assert {:ok, %{status: :active}} = activate([rule])
   end
 
+  test "accepts tokens last, with or without a known locale" do
+    overlap = %{
+      "name" => "words",
+      "kind" => "overlap",
+      "field" => "text",
+      "standardize" => ["unaccent", "tokens"],
+      "locale" => "en",
+      "measure" => "jaccard",
+      "threshold" => 0.6
+    }
+
+    plain = %{
+      "name" => "plain",
+      "kind" => "fuzzy",
+      "field" => "text",
+      "standardize" => ["tokens"]
+    }
+
+    assert {:ok, %{status: :active}} = activate([overlap, plain])
+  end
+
   for {label, rule} <- [
         {"an unknown kind", %{"name" => "x", "kind" => "soundex", "field" => "name"}},
         {"no name", %{"kind" => "exact", "fields" => ["email"]}},
@@ -58,7 +79,27 @@ defmodule AshMdm.MatchRuleActivationTest do
         {"an unknown standardizer",
          %{"name" => "x", "kind" => "fuzzy", "field" => "n", "standardize" => ["phonetic"]}},
         {"standardize not a list",
-         %{"name" => "x", "kind" => "fuzzy", "field" => "n", "standardize" => "lei"}}
+         %{"name" => "x", "kind" => "fuzzy", "field" => "n", "standardize" => "lei"}},
+        {"a standardizer after tokens",
+         %{"name" => "x", "kind" => "fuzzy", "field" => "n", "standardize" => ["tokens", "lei"]}},
+        {"an unknown locale",
+         %{
+           "name" => "x",
+           "kind" => "overlap",
+           "field" => "n",
+           "standardize" => ["tokens"],
+           "locale" => "xx"
+         }},
+        {"a nil locale",
+         %{
+           "name" => "x",
+           "kind" => "overlap",
+           "field" => "n",
+           "standardize" => ["tokens"],
+           "locale" => nil
+         }},
+        {"a locale without tokens",
+         %{"name" => "x", "kind" => "fuzzy", "field" => "n", "locale" => "en"}}
       ] do
     test "refuses #{label}" do
       assert {:error, _} = activate([unquote(Macro.escape(rule))])

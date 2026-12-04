@@ -39,6 +39,10 @@ defmodule AshMdm.Match do
 
   Given a list of rules, scores under the default weighted mean, exactly as
   `score/4` with no options.
+
+  The second map need not be a golden record. Scoring reads only the fields
+  the rules name from two plain maps, so the second may be any reference row,
+  such as an item of a catalogue an incoming record is matched against.
   """
   @spec score([map()] | %{required(:rules) => [map()], optional(atom()) => term()}, map(), map()) ::
           {Decimal.t(), map()}
@@ -64,6 +68,25 @@ defmodule AshMdm.Match do
 
   `standardize` is optional and runs after trim and lowercase; see
   `AshMdm.Standardize`.
+
+  ## Prose
+
+  A rule whose `standardize` ends in `tokens` compares a field's words, not
+  its characters. With `"locale"` (one of `AshMdm.Standardize.locales/0`) it
+  drops that language's stop words and stems the rest:
+
+      %{"name" => "question", "kind" => "overlap", "field" => "text",
+        "standardize" => ["unaccent", "tokens"], "locale" => "en",
+        "measure" => "jaccard", "threshold" => 0.6}
+      %{"name" => "negated", "kind" => "conflict", "field" => "text",
+        "standardize" => ["tokens"], "locale" => "en", "factor" => 0.2}
+
+  An `overlap` rule compares the two word sets; two sentences that differ
+  only in stop words and inflection share every word. Any other kind
+  compares the sorted words as one value, so a `conflict` rule applies when
+  the word sets differ at all, as they do when one sentence says `not`.
+  Such a rule's entry carries `"tokens"`: for each field it compared, the
+  `"staged"` and `"golden"` word lists, empty for a side with no value.
 
   ## How the evidence combines
 
@@ -162,6 +185,7 @@ defmodule AshMdm.Match do
     {total_weight, parts} =
       Enum.reduce(judged, {Decimal.new(0), %{}}, fn {rule, judgement}, {w, exp} ->
         {counted_weight, part} = entry(rule, judgement, agreed)
+        part = with_tokens(part, rule, staged_map, golden_map)
 
         {Decimal.add(w, counted_weight), Map.put(exp, rule["name"], part)}
       end)
@@ -170,6 +194,25 @@ defmodule AshMdm.Match do
 
     {score, parts}
   end
+
+  defp with_tokens(part, rule, staged, golden) do
+    if tokens?(rule) do
+      tokens =
+        Map.new(rule_fields(rule), fn field ->
+          {field,
+           %{
+             "staged" => staged[field] |> item_set(rule) |> Enum.sort(),
+             "golden" => golden[field] |> item_set(rule) |> Enum.sort()
+           }}
+        end)
+
+      Map.put(part, "tokens", tokens)
+    else
+      part
+    end
+  end
+
+  defp tokens?(rule), do: is_list(rule["standardize"]) and "tokens" in rule["standardize"]
 
   defp combine!(nil), do: "weighted_mean"
   defp combine!(combine) when combine in @combines, do: combine
@@ -395,18 +438,24 @@ defmodule AshMdm.Match do
 
   defp at_least_min(similarity, _rule), do: similarity
 
+  # A `tokens` value is its words, so a list of sentences is the set of all
+  # their words.
   defp item_set(value, rule) do
-    value
-    |> List.wrap()
-    |> Enum.map(&compared_value(&1, rule))
-    |> Enum.reject(&is_nil/1)
-    |> MapSet.new()
+    items =
+      value
+      |> List.wrap()
+      |> Enum.map(&compared_value(&1, rule))
+      |> Enum.reject(&is_nil/1)
+
+    items = if tokens?(rule), do: Enum.flat_map(items, &String.split(&1, " ")), else: items
+
+    MapSet.new(items)
   end
 
   @doc """
   The value a rule compares for one raw field value: trimmed, lowercased,
-  run through the rule's `standardize` list (`AshMdm.Standardize`), and
-  `nil` when that leaves nothing. This is the exact value `score/3` compares,
+  run through the rule's `standardize` list (`AshMdm.Standardize`, in the
+  rule's `"locale"`), and `nil` when that leaves nothing. This is the exact value `score/3` compares,
   so a host can show what matching saw without re-deriving it.
 
       iex> AshMdm.Match.compared_value("  Acme Ltd. ", %{"standardize" => ["legal_suffix"]})
@@ -423,7 +472,7 @@ defmodule AshMdm.Match do
     |> to_string()
     |> String.trim()
     |> String.downcase()
-    |> AshMdm.Standardize.run(rule["standardize"] || [])
+    |> AshMdm.Standardize.run(rule["standardize"] || [], locale: rule["locale"])
     |> blank_to_nil()
   end
 
@@ -441,8 +490,9 @@ defmodule AshMdm.Match do
       [%{"rule" => "name_fuzzy", "field" => "name", "raw" => "Acme Ltd.",
          "compared" => "acme", "standardize" => ["legal_suffix"], "absent" => false}]
 
-  An `overlap` rule's compared value is its sorted list of distinct items; a
-  `conflict` rule compares its field like a fuzzy rule.
+  An `overlap` rule's compared value is its sorted list of distinct items,
+  each word an item under `tokens`; a `conflict` rule compares its field
+  like a fuzzy rule. A rule with a `"locale"` adds it to each entry.
   A rule of an unknown kind compares nothing and has no entry.
   """
   @spec compared([map()], map()) :: [map()]
@@ -452,7 +502,7 @@ defmodule AshMdm.Match do
 
       compared = compared_for(rule, raw)
 
-      %{
+      entry = %{
         "rule" => rule["name"],
         "field" => field,
         "raw" => raw,
@@ -460,6 +510,8 @@ defmodule AshMdm.Match do
         "standardize" => rule["standardize"] || [],
         "absent" => is_nil(compared)
       }
+
+      if Map.has_key?(rule, "locale"), do: Map.put(entry, "locale", rule["locale"]), else: entry
     end
   end
 
