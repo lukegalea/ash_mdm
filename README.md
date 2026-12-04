@@ -79,7 +79,9 @@ data.](docs/screenshots/mdm-import-mapping.png)
 
 Mapping a new customer schema is a draft the machine proposes and a person
 activates — never a release. Total accounting is the activation gate: every
-golden attribute is mapped, or explicitly unmapped with a because.
+golden attribute is mapped, or explicitly unmapped with a because. A golden
+resource that exports `mdm_mapped_attributes/0` narrows that to the
+attributes its mappings govern.
 
 ![The steward queue's side-by-side diff: the staged record's values against
 the golden's, with the survivorship winner highlighted — the golden's own

@@ -8,6 +8,8 @@
   AshMdm.Fixtures,
   AshMdm.Fixtures.Mapping,
   AshMdm.Fixtures.Person,
+  AshMdm.Fixtures.GovernedPerson,
+  AshMdm.Fixtures.MisgovernedPerson,
   AshMdm.Fixtures.MatchRuleSet,
   AshMdm.Fixtures.TenantMatchRuleSet,
   AshMdm.Fixtures.MatchCandidate,

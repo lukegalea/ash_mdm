@@ -19,7 +19,9 @@ config :ash_mdm, AshMdm.Test.Repo,
 config :ash, disable_async?: true
 
 config :ash_mdm, :allowed_targets, %{
-  "AshMdm.Fixtures.Person" => AshMdm.Fixtures.Person
+  "AshMdm.Fixtures.Person" => AshMdm.Fixtures.Person,
+  "AshMdm.Fixtures.GovernedPerson" => AshMdm.Fixtures.GovernedPerson,
+  "AshMdm.Fixtures.MisgovernedPerson" => AshMdm.Fixtures.MisgovernedPerson
 }
 
 config :logger, level: :warning

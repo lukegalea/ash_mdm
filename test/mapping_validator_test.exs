@@ -287,4 +287,75 @@ defmodule AshMdm.Mapping.ValidatorTest do
     assert Enum.any?(findings.errors, &(&1.check == :unknown_op))
     refute Enum.any?(findings.errors, &(&1.check == :unaccounted_target))
   end
+
+  describe "a target that names the attributes its mappings govern" do
+    # AshMdm.Fixtures.GovernedPerson governs name and email; its region is
+    # set on create and its email_digest is derived, so no mapping accounts
+    # for them.
+    @governed "AshMdm.Fixtures.GovernedPerson"
+
+    @name_and_email [
+      %{"path" => "Email", "target" => "email", "op" => "trim", "args" => %{}},
+      %{"path" => "Full Name", "target" => "name", "op" => "identity", "args" => %{}}
+    ]
+
+    defp ingress(target, rules),
+      do: %{
+        direction: :ingress,
+        target_resource: target,
+        observed_schema: %{},
+        field_rules: rules
+      }
+
+    test "is accounted on those attributes alone" do
+      assert Validator.findings(ingress(@governed, @name_and_email)).errors == []
+    end
+
+    test "still reports a governed attribute the mapping leaves out" do
+      errors = Validator.findings(ingress(@governed, tl(@name_and_email))).errors
+
+      assert errors == [%{check: :unaccounted_target, target: "email"}]
+    end
+
+    test "still requires a because to decline a governed attribute" do
+      rules = [
+        hd(@name_and_email),
+        %{"path" => nil, "target" => "name", "op" => "unmapped", "args" => %{}}
+      ]
+
+      assert Validator.findings(ingress(@governed, rules)).errors == [
+               %{check: :unmapped_without_because, target: "name"}
+             ]
+    end
+
+    test "reads backwards on egress the same way" do
+      mapping = %{
+        direction: :egress,
+        target_resource: @governed,
+        observed_schema: %{"Email" => %{}, "Full Name" => %{}},
+        field_rules: [
+          %{"path" => "email", "target" => "Email", "op" => "identity", "args" => %{}},
+          %{"path" => "name", "target" => "Full Name", "op" => "identity", "args" => %{}}
+        ]
+      }
+
+      assert Validator.findings(mapping).errors == []
+    end
+
+    test "a listed name that is not an attribute of the target is an error" do
+      errors =
+        Validator.findings(ingress("AshMdm.Fixtures.MisgovernedPerson", @name_and_email)).errors
+
+      assert errors == [%{check: :unknown_mapped_attribute, target: "emial"}]
+    end
+
+    test "without the export every public attribute is accounted, as before" do
+      errors = Validator.findings(ingress(@target, @name_and_email)).errors
+
+      assert Enum.sort_by(errors, & &1.target) == [
+               %{check: :unaccounted_target, target: "joined_on"},
+               %{check: :unaccounted_target, target: "tier"}
+             ]
+    end
+  end
 end
