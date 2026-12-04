@@ -40,7 +40,12 @@ defmodule AshMdm.MixProject do
       # BIZEV-3/4 floors: temporal SourceRecord landing and the event ledger.
       {:ash, "~> 3.34"},
       {:ash_postgres, "~> 2.14"},
-      {:ash_discrete_business_events, github: "lukegalea/ash_discrete_business_events"},
+      # Pinned to the head of the landing package's open review branch for
+      # its E.164 phone digest, which `AshMdm.Digest` delegates to. Re-pin to
+      # its main once that branch merges.
+      {:ash_discrete_business_events,
+       github: "lukegalea/ash_discrete_business_events",
+       ref: "f70192747d11a8bd92859464a20d6f23e9c76481"},
       {:spark, "~> 2.0"},
       {:jason, "~> 1.4"},
       {:ash_provenance, github: "lukegalea/ash_provenance"},

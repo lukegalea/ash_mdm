@@ -40,7 +40,9 @@ defmodule AshMdm.Mapping.Evaluator do
 
   `normalize` is `"email"`, `"phone"` or `"none"`. The secret is the
   host's `{module, function, args}`, from the run's `:digest_secret` option
-  or else `config :ash_mdm, :digest_secret`. It is never part of the mapping:
+  or else the configured one (`AshMdm.Digest.hex/2`:
+  `config :ash_discrete_business_events, :digest_secret`, falling back to
+  `config :ash_mdm, :digest_secret`). It is never part of the mapping:
   a mapping is data a person edits, and data must not name a function to
   call. A missing or short secret fails the rule, even for a nil value; a nil
   or blank value writes nothing.
@@ -230,9 +232,10 @@ defmodule AshMdm.Mapping.Evaluator do
 
   # The secret is looked up on every call, never compiled in or cached.
   defp transform("digest", v, args, opts) do
-    secret = Keyword.get(opts, :digest_secret) || Application.get_env(:ash_mdm, :digest_secret)
-
-    AshMdm.Digest.hex(v, args["normalize"], secret)
+    case opts[:digest_secret] do
+      nil -> AshMdm.Digest.hex(v, args["normalize"])
+      secret -> AshMdm.Digest.hex(v, args["normalize"], secret)
+    end
   end
 
   defp transform("case", v, %{"mode" => mode}, _opts) when is_binary(v) do

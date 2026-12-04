@@ -32,7 +32,8 @@ egress-aware path/target semantics, decode totality + injectivity, required
 paths, cast compatibility), `AshMdm.Mapping.ContentHash` (SHA-256 over the
 canonical JSON of a mapping's rules, or a rule set's rules, survivorship and
 non-default `combine`), `AshMdm.Digest` (the keyed digest behind the `digest`
-mapping operator, for hosts that digest outside a mapping),
+mapping operator, for hosts that digest outside a mapping; it delegates to
+`ash_discrete_business_events`' implementation of the same contract),
 `AshMdm.Mapping.Diff` (what changed between two mapping versions, by target
 and field rule, as plain change maps a host can render or store),
 `AshMdm.Changes` (content hash, version chain, run
