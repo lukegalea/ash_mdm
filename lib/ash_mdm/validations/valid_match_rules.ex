@@ -62,7 +62,8 @@ defmodule AshMdm.Validations.ValidMatchRules do
       if(rule["kind"] not in @kinds, do: "unknown kind #{inspect(rule["kind"])}"),
       kind_problem(rule),
       weight_problem(rule, combine),
-      standardize_problem(rule["standardize"])
+      standardize_problem(rule["standardize"]),
+      locale_problem(rule)
     ]
     |> Enum.concat(guard_problems(rule, named))
     |> Enum.reject(&is_nil/1)
@@ -176,13 +177,39 @@ defmodule AshMdm.Validations.ValidMatchRules do
   defp standardize_problem(nil), do: nil
 
   defp standardize_problem(names) when is_list(names) do
-    case names -- Standardize.standardizers() do
-      [] -> nil
-      unknown -> "unknown standardizers #{inspect(unknown)}"
+    cond do
+      (unknown = names -- Standardize.standardizers()) != [] ->
+        "unknown standardizers #{inspect(unknown)}"
+
+      # A standardizer after `tokens` would read a sorted word list as text.
+      "tokens" in names and List.last(names) != "tokens" ->
+        "tokens must be the last standardizer"
+
+      true ->
+        nil
     end
   end
 
   defp standardize_problem(other), do: "standardize must be a list, got #{inspect(other)}"
+
+  # Scoring falls back to plain words for a locale it has no list for; a rule
+  # set that names one was written expecting stop words and stems, so it is
+  # refused rather than quietly matching on less.
+  defp locale_problem(%{"locale" => locale} = rule) do
+    cond do
+      not (is_list(rule["standardize"]) and "tokens" in rule["standardize"]) ->
+        "locale applies only with the tokens standardizer"
+
+      locale not in Standardize.locales() ->
+        "unknown locale #{inspect(locale)}, expected one of #{inspect(Standardize.locales())}; " <>
+          "leave it out to compare plain words"
+
+      true ->
+        nil
+    end
+  end
+
+  defp locale_problem(_rule), do: nil
 
   # A guard names unguarded evidence rules, other than its own: one level,
   # so whether a rule counts never depends on the order rules are scored in.
