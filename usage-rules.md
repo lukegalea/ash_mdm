@@ -22,19 +22,37 @@ natively; the package never assumes an actor model.
   eval-based operator; unknown operators are validation errors by design.
 - The `digest` operator writes a keyed digest (lowercase hex HMAC-SHA256) of a
   payload value, never the value: `"args" => %{"normalize" => "email" |
-  "phone" | "none"}` (`AshMdm.Digest`). Email is trimmed and lowercased; phone
-  keeps a leading `+` and drops every other non-digit; none is unchanged. The
-  secret is the host's `{module, function, args}`, passed to
-  `Evaluator.run/3` as `digest_secret:` or set as `config :ash_mdm,
-  :digest_secret`; it is called on every digest and must return at least 32
-  bytes. A missing or short secret fails the rule, never an unkeyed hash, and
-  is checked even for a nil value, so a misconfiguration fails the first run.
-  A nil or blank value writes nothing; an integer is read as its digits. The
-  secret never goes in the mapping:
-  mappings are data, and data must not name a function to call. Rotating the
-  secret changes every digest, so it is a planned re-digest, not a config
-  change. Compute digests outside a mapping (a blocking key, say) with
-  `AshMdm.Digest.hex/3` so the two compare equal.
+  "phone" | "none"}` (`AshMdm.Digest`). The contract is implemented once, by
+  `AshDiscreteBusinessEvents.Mappings.Digest`; `AshMdm.Digest` delegates to
+  it, so a digest from a mapping compares equal with one the landing package
+  wrote, under the same secret. Email is trimmed and lowercased; none is
+  unchanged; phone is E.164 (`+<digits>`): an extension is dropped, a number
+  written without `+` is completed with `config :ash_discrete_business_events,
+  :default_country_code` and refused when none is set, an unreadable number
+  is refused with a message that never repeats it, and a value with no digits
+  writes nothing. An integer is read as a national number. The secret is the
+  host's `{module, function, args}`, passed to `Evaluator.run/3` as
+  `digest_secret:` or configured once for both packages as `config
+  :ash_discrete_business_events, :digest_secret`. `config :ash_mdm,
+  :digest_secret` is still read when the shared key is unset; setting both
+  to different values fails the rule (`:conflicting_digest_secrets`), because
+  the two packages' digests would never compare equal. The secret is called
+  on every digest and must return at least 32 bytes. A missing or short
+  secret fails the rule, never an unkeyed hash, and is checked even for a nil
+  value, so a misconfiguration fails the first run. A nil or blank value
+  writes nothing. The secret never goes in the mapping: mappings are data,
+  and data must not name a function to call. Rotating the secret changes
+  every digest, so it is a planned re-digest, not a config change. Compute
+  digests outside a mapping (a blocking key, say) with `AshMdm.Digest.hex/3`,
+  or `hex/2` under the configured secret, so the two compare equal.
+- Total accounting covers every public attribute of the target, unless the
+  target names the attributes its mappings govern:
+  `def mdm_mapped_attributes, do: [:name, :email]` on the golden resource.
+  Then the validator accounts for those attributes alone, so a create-only
+  partition column or a digest a change derives needs no `unmapped ...
+  because` in every mapping. A listed name that is not an attribute of the
+  target is an `:unknown_mapped_attribute` error. Completeness profiles and
+  resolvers still read every public attribute.
 - A match rule set has a `scope` (default `""`, the unscoped set) so one golden
   resource can have several active sets, such as one per ingress mapping.
   Activation retires only the active set with the same golden resource (and
