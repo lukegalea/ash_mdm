@@ -27,8 +27,10 @@ natively; the package never assumes an actor model.
   secret is the host's `{module, function, args}`, passed to
   `Evaluator.run/3` as `digest_secret:` or set as `config :ash_mdm,
   :digest_secret`; it is called on every digest and must return at least 32
-  bytes. A missing or short secret fails the rule, never an unkeyed hash. A
-  nil or blank value writes nothing. The secret never goes in the mapping:
+  bytes. A missing or short secret fails the rule, never an unkeyed hash, and
+  is checked even for a nil value, so a misconfiguration fails the first run.
+  A nil or blank value writes nothing; an integer is read as its digits. The
+  secret never goes in the mapping:
   mappings are data, and data must not name a function to call. Rotating the
   secret changes every digest, so it is a planned re-digest, not a config
   change. Compute digests outside a mapping (a blocking key, say) with

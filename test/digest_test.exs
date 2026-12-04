@@ -19,14 +19,15 @@ defmodule AshMdm.DigestTest do
   @secret {String, :duplicate, ["k", 32]}
 
   # The shared vectors: the same inputs, secret and digests appear in every
-  # package that implements this digest, so their digests compare equal.
+  # package that implements this digest contract, so their digests compare
+  # equal.
   @vectors [
-    {"email", "  Ada.Lovelace@Example.COM ", "ada.lovelace@example.com",
-     "48c7baaa99cafc22f408325107a7daaad36b25b3804086d5403c19ecff9a4835"},
-    {"phone", "+1 (555) 010-0199", "+15550100199",
+    {"email", "  Jane.Doe@Example.COM ", "jane.doe@example.com",
+     "a7a5e5854a251683ffa032c41afbb970213105c294c3349b502d56ea32d89a42"},
+    {"phone", " +1 (555) 010-0199 ", "+15550100199",
      "d9f95a9f02f3b6347da530976fc2ee5496d032b4aaaf2ec200cfcc2e5b64beea"},
-    {"none", "Acme-0042", "Acme-0042",
-     "fb999e03e23ec380910248af2b01d2fc9031b967c46ea69935d7b084813b4253"}
+    {"none", "Synthetic Value 42", "Synthetic Value 42",
+     "f2784317156bec33396ff2924df4d8803eee912671d4b50c402cecc22446fa9b"}
   ]
 
   defmodule Secrets do
@@ -50,10 +51,10 @@ defmodule AshMdm.DigestTest do
 
     test "is HMAC-SHA256 of the normalised value, lowercase hex" do
       expected =
-        :crypto.mac(:hmac, :sha256, String.duplicate("k", 32), "ada.lovelace@example.com")
+        :crypto.mac(:hmac, :sha256, String.duplicate("k", 32), "jane.doe@example.com")
         |> Base.encode16(case: :lower)
 
-      assert Digest.hex("ADA.LOVELACE@EXAMPLE.COM", "email", @secret) == {:ok, expected}
+      assert Digest.hex("JANE.DOE@EXAMPLE.COM", "email", @secret) == {:ok, expected}
     end
 
     test "an atom normalisation reads as its string" do
@@ -71,9 +72,7 @@ defmodule AshMdm.DigestTest do
       refute Digest.hex("Acme-0042 ", "none", @secret) == Digest.hex("Acme-0042", "none", @secret)
     end
 
-    test "a nil or blank input has no digest, and no secret is read for it" do
-      no_secret = {Secrets, :counted, [self()]}
-
+    test "a nil or blank input has no digest" do
       for {value, normalize} <- [
             {nil, "email"},
             {"", "email"},
@@ -81,10 +80,15 @@ defmodule AshMdm.DigestTest do
             {"- ()", "phone"},
             {" ", "none"}
           ] do
-        assert Digest.hex(value, normalize, no_secret) == {:ok, nil}
+        assert Digest.hex(value, normalize, @secret) == {:ok, nil}
       end
+    end
 
-      refute_received :secret_read
+    test "the secret is checked even for a value with no digest" do
+      assert Digest.hex(nil, "email", nil) == {:error, :no_digest_secret}
+
+      assert Digest.hex(" ", "phone", {Secrets, :value, ["short"]}) ==
+               {:error, :digest_secret_too_short}
     end
 
     test "the secret is read on every call, never kept" do
@@ -110,12 +114,16 @@ defmodule AshMdm.DigestTest do
                {:error, :bad_digest_secret}
     end
 
-    test "an unknown normalisation or a non-string value is an error" do
+    test "an integer is read as its digits" do
+      assert Digest.hex(15_550_100_199, "phone", @secret) ==
+               Digest.hex("15550100199", "phone", @secret)
+    end
+
+    test "an unknown normalisation or a value that is neither string nor integer is an error" do
       assert Digest.hex("a@b.c", "domain", @secret) ==
                {:error, {:unknown_normalization, "domain"}}
 
-      assert Digest.hex(5_550_100_199, "phone", @secret) ==
-               {:error, {:not_a_string, 5_550_100_199}}
+      assert Digest.hex(1.5, "phone", @secret) == {:error, {:not_a_string, 1.5}}
     end
   end
 
@@ -128,14 +136,14 @@ defmodule AshMdm.DigestTest do
         "args" => %{"normalize" => normalize}
       }
 
-    @payload %{"Contact" => %{"Email" => "  Ada.Lovelace@Example.COM "}}
+    @payload %{"Contact" => %{"Email" => "  Jane.Doe@Example.COM "}}
 
     test "writes the digest under the secret the run names" do
       assert Evaluator.run([rule("email")], @payload, digest_secret: @secret) ==
                {:ok,
                 %{
                   "email_digest" =>
-                    "48c7baaa99cafc22f408325107a7daaad36b25b3804086d5403c19ecff9a4835"
+                    "a7a5e5854a251683ffa032c41afbb970213105c294c3349b502d56ea32d89a42"
                 }}
     end
 
@@ -143,7 +151,7 @@ defmodule AshMdm.DigestTest do
       Application.put_env(:ash_mdm, :digest_secret, @secret)
       on_exit(fn -> Application.delete_env(:ash_mdm, :digest_secret) end)
 
-      assert {:ok, %{"email_digest" => "48c7" <> _}} = Evaluator.run([rule("email")], @payload)
+      assert {:ok, %{"email_digest" => "a7a5" <> _}} = Evaluator.run([rule("email")], @payload)
 
       Application.put_env(
         :ash_mdm,
@@ -152,7 +160,7 @@ defmodule AshMdm.DigestTest do
       )
 
       assert {:ok, %{"email_digest" => other}} = Evaluator.run([rule("email")], @payload)
-      refute String.starts_with?(other, "48c7")
+      refute String.starts_with?(other, "a7a5")
     end
 
     test "with no secret anywhere the rule fails" do
@@ -172,6 +180,9 @@ defmodule AshMdm.DigestTest do
       for payload <- [%{"Contact" => %{"Email" => nil}}, %{"Contact" => %{"Email" => "   "}}] do
         assert Evaluator.run([rule("email")], payload, digest_secret: @secret) == {:ok, %{}}
       end
+
+      assert {:error, {:rule, _, :no_digest_secret}} =
+               Evaluator.run([rule("email")], %{"Contact" => %{"Email" => nil}})
     end
 
     test "digest is in the closed vocabulary" do

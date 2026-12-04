@@ -42,8 +42,8 @@ defmodule AshMdm.Mapping.Evaluator do
   host's `{module, function, args}`, from the run's `:digest_secret` option
   or else `config :ash_mdm, :digest_secret`. It is never part of the mapping:
   a mapping is data a person edits, and data must not name a function to
-  call. A missing or short secret fails the rule; a nil or blank value
-  writes nothing.
+  call. A missing or short secret fails the rule, even for a nil value; a nil
+  or blank value writes nothing.
   """
 
   @ops ~w(identity cast trim collapse_whitespace fold_accents case parse_date parse_decimal decode concat coalesce constant regex_extract ref_lookup uuid_v5 digest unmapped)

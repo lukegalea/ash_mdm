@@ -40,28 +40,26 @@ defmodule AshMdm.Digest do
   Digests `value` under `normalize` with the secret `{module, function, args}`
   returns.
 
+  The secret is resolved first, even for a value with no digest, so a missing
+  or short secret fails on the first run rather than on the first row that
+  has data.
+
       iex> secret = {String, :duplicate, ["k", 32]}
-      iex> AshMdm.Digest.hex("  Ada.Lovelace@Example.COM ", "email", secret)
-      {:ok, "48c7baaa99cafc22f408325107a7daaad36b25b3804086d5403c19ecff9a4835"}
+      iex> AshMdm.Digest.hex("  Jane.Doe@Example.COM ", "email", secret)
+      {:ok, "a7a5e5854a251683ffa032c41afbb970213105c294c3349b502d56ea32d89a42"}
       iex> AshMdm.Digest.hex("   ", "email", secret)
       {:ok, nil}
-      iex> AshMdm.Digest.hex("a@b.c", "email", {String, :duplicate, ["k", 31]})
+      iex> AshMdm.Digest.hex(nil, "email", {String, :duplicate, ["k", 31]})
       {:error, :digest_secret_too_short}
   """
   @spec hex(term(), String.t() | atom(), secret() | nil) ::
           {:ok, String.t() | nil} | {:error, term()}
   def hex(value, normalize, secret) do
     with {:ok, normalize} <- normalization(normalize),
+         {:ok, key} <- secret(secret),
          {:ok, normalized} <- normalize(value, normalize) do
-      case normalized do
-        nil ->
-          {:ok, nil}
-
-        normalized ->
-          with {:ok, key} <- secret(secret) do
-            {:ok, :crypto.mac(:hmac, :sha256, key, normalized) |> Base.encode16(case: :lower)}
-          end
-      end
+      {:ok,
+       normalized && :crypto.mac(:hmac, :sha256, key, normalized) |> Base.encode16(case: :lower)}
     end
   end
 
@@ -75,6 +73,10 @@ defmodule AshMdm.Digest do
   """
   @spec normalize(term(), String.t()) :: {:ok, String.t() | nil} | {:error, term()}
   def normalize(nil, _normalize), do: {:ok, nil}
+
+  # A phone number or an identifier can arrive as a number.
+  def normalize(value, normalize) when is_integer(value),
+    do: normalize(Integer.to_string(value), normalize)
 
   def normalize(value, normalize) when is_binary(value) do
     normalized =
