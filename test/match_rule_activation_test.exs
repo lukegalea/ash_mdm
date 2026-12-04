@@ -19,13 +19,19 @@ defmodule AshMdm.MatchRuleActivationTest do
     :ok
   end
 
-  defp activate(rules) do
+  defp activate(rules, combine \\ nil) do
     MatchRuleSet
-    |> Ash.Changeset.for_create(:draft, %{
-      golden_resource: "golden-#{System.unique_integer([:positive])}",
-      rules: rules,
-      survivorship: %{}
-    })
+    |> Ash.Changeset.for_create(
+      :draft,
+      Map.merge(
+        %{
+          golden_resource: "golden-#{System.unique_integer([:positive])}",
+          rules: rules,
+          survivorship: %{}
+        },
+        if(combine, do: %{combine: combine}, else: %{})
+      )
+    )
     |> Ash.create!(authorize?: false)
     |> Ash.Changeset.for_update(:activate)
     |> Ash.update(authorize?: false)
@@ -56,6 +62,126 @@ defmodule AshMdm.MatchRuleActivationTest do
       ] do
     test "refuses #{label}" do
       assert {:error, _} = activate([unquote(Macro.escape(rule))])
+    end
+  end
+
+  describe "combine, conflicts, guards and min" do
+    @email %{"name" => "email", "kind" => "exact", "fields" => ["email"], "weight" => 0.85}
+    @phone %{"name" => "phone", "kind" => "exact", "fields" => ["phone"], "weight" => 0.8}
+    @conflict %{
+      "name" => "state_conflict",
+      "kind" => "conflict",
+      "field" => "state",
+      "factor" => 0.6
+    }
+
+    defp message({:error, error}), do: Exception.message(error)
+
+    test "accepts an independent set with conflicts, guards, groups and min" do
+      rules = [
+        @email,
+        @phone,
+        %{
+          "name" => "name_similar",
+          "kind" => "fuzzy",
+          "field" => "name",
+          "min" => 0.88,
+          "weight" => 0.4,
+          "unless_agreed" => ["email"]
+        },
+        %{@conflict | "factor" => 1}
+        |> Map.put("unless_agreed", [["email", "phone"], "phone"])
+        |> Map.put("when_agreed", ["email"]),
+        %{
+          "name" => "contacts",
+          "kind" => "overlap",
+          "field" => "contact_emails",
+          "weight" => 0.85
+        }
+      ]
+
+      assert {:ok, %{status: :active, combine: "independent"}} = activate(rules, "independent")
+    end
+
+    test "a draft that never chose combines as the weighted mean" do
+      assert {:ok, %{combine: "weighted_mean"}} = activate([@exact])
+    end
+
+    test "refuses an unknown combine" do
+      assert message(activate([@exact], "noisy_or")) =~ ~s(unknown combine "noisy_or")
+    end
+
+    test "refuses a guard that names an unknown rule" do
+      rules = [@email, Map.put(@phone, "unless_agreed", ["emial"])]
+      assert message(activate(rules)) =~ ~s(unless_agreed names unknown rule "emial")
+    end
+
+    test "refuses an unknown rule inside a group" do
+      rules = [@email, Map.put(@conflict, "unless_agreed", [["email", "fax"]])]
+      assert message(activate(rules)) =~ ~s(unless_agreed names unknown rule "fax")
+    end
+
+    test "refuses a guard that names a rule with a guard of its own" do
+      rules = [
+        @email,
+        Map.put(@phone, "when_agreed", ["email"]),
+        Map.put(@conflict, "unless_agreed", ["phone"])
+      ]
+
+      assert message(activate(rules)) =~ ~s(names "phone", which has a guard of its own)
+    end
+
+    for {label, guard} <- [
+          {"names the rule itself", ["phone"]},
+          {"names a conflict rule", ["state_conflict"]},
+          {"is empty", []},
+          {"is not a list", "email"},
+          {"holds an empty group", [[]]},
+          {"holds a number", [1]}
+        ] do
+      test "refuses a guard that #{label}" do
+        rules = [@email, @conflict, Map.put(@phone, "when_agreed", unquote(guard))]
+        assert {:error, _} = activate(rules)
+      end
+    end
+
+    for factor <- [0, -0.5, 1.5, "0.5", nil] do
+      test "refuses a conflict factor of #{inspect(factor)}" do
+        rules = [@email, %{@conflict | "factor" => unquote(factor)}]
+        assert message(activate(rules)) =~ "factor must be above 0 and at most 1"
+      end
+    end
+
+    test "refuses a conflict rule with no field or with a weight" do
+      assert {:error, _} = activate([Map.delete(@conflict, "field")])
+      assert message(activate([Map.put(@conflict, "weight", 1.0)])) =~ "a factor, not a weight"
+    end
+
+    for min <- [0, 1.2, "0.9"] do
+      test "refuses a fuzzy min of #{inspect(min)}" do
+        assert message(activate([Map.put(@fuzzy, "min", unquote(min))])) =~ "min must be above 0"
+      end
+    end
+
+    test "refuses min or factor on a kind they do not apply to" do
+      assert message(activate([Map.put(@exact, "min", 0.9)])) =~ "min does not apply to exact"
+
+      assert message(activate([Map.put(@fuzzy, "factor", 0.5)])) =~
+               "factor does not apply to fuzzy"
+    end
+
+    test "under independent, every evidence rule needs a weight in (0, 1]" do
+      assert message(activate([Map.put(@email, "weight", 1.5)], "independent")) =~
+               "under independent, weight must be above 0 and at most 1"
+
+      assert message(activate([Map.delete(@email, "weight")], "independent")) =~
+               "every evidence rule needs a weight"
+
+      assert {:ok, _} = activate([Map.put(@email, "weight", 1), @conflict], "independent")
+    end
+
+    test "the weighted mean still takes weights above 1" do
+      assert {:ok, _} = activate([Map.put(@email, "weight", 3.0)])
     end
   end
 
@@ -235,11 +361,17 @@ defmodule AshMdm.MatchRuleActivationTest do
              activate([%{@overlap | "measure" => "jaccard"} |> Map.put("threshold", 0.5)])
   end
 
+  test "accepts an overlap rule with neither measure nor threshold: one shared value" do
+    assert {:ok, %{status: :active}} =
+             activate([Map.drop(@overlap, ["measure", "threshold"])])
+
+    assert {:ok, %{status: :active}} = activate([Map.delete(@overlap, "measure")])
+  end
+
   for {label, changes} <- [
         {"no field", %{"field" => nil}},
-        {"no measure", %{"measure" => nil}},
         {"an unknown measure", %{"measure" => "dice"}},
-        {"no threshold", %{"threshold" => nil}},
+        {"a jaccard measure and no threshold", %{"measure" => "jaccard", "threshold" => nil}},
         {"a count threshold of zero", %{"threshold" => 0}},
         {"a fractional count threshold", %{"threshold" => 1.5}},
         {"a jaccard threshold above one", %{"measure" => "jaccard", "threshold" => 2}},

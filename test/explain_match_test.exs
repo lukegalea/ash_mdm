@@ -272,6 +272,74 @@ defmodule AshMdm.ExplainMatchTest do
       assert scored.summary =~ "band none"
       assert scored.summary =~ "rule contributions not recorded"
     end
+
+    test "an independent score says which rules a guard suppressed and which conflicts applied" do
+      # Short names, so every rule fits the summary's budget.
+      rules = [
+        %{"name" => "email", "kind" => "exact", "fields" => ["email"], "weight" => 0.85},
+        %{
+          "name" => "ct",
+          "kind" => "overlap",
+          "field" => "contacts",
+          "weight" => 0.85,
+          "unless_agreed" => ["email"]
+        },
+        %{
+          "name" => "addr",
+          "kind" => "exact",
+          "fields" => ["address"],
+          "weight" => 0.7,
+          "when_agreed" => [["phone", "name"]]
+        },
+        %{"name" => "state", "kind" => "conflict", "field" => "state", "factor" => 0.6}
+      ]
+
+      rule_set = Map.merge(@rule_set, %{rules: rules, combine: "independent"})
+      staged = %{"email" => "a@x", "contacts" => ["c"], "address" => "1", "state" => "ON"}
+      golden = %{"email" => "a@x", "contacts" => ["c"], "address" => "1", "state" => "QC"}
+
+      {score, parts} = Match.score(rule_set, staged, golden)
+      # email alone counts, times the state conflict: 0.85 × 0.6
+      assert Decimal.eq?(score, "0.51")
+
+      json = parts |> Jason.encode!() |> Jason.decode!()
+
+      scored =
+        hd(
+          explain(
+            %{rule_set: rule_set, staged: staged, golden: golden},
+            [],
+            candidate(%{explanation: json, score: score})
+          ).steps
+        )
+
+      assert scored.summary =~ "score 0.51 (independent evidence)"
+      assert scored.summary =~ "addr suppressed (when_agreed: none of phone+name agreed)"
+      assert scored.summary =~ "ct suppressed (unless_agreed: email agreed)"
+      assert scored.summary =~ "email 1 of weight 0.85"
+      assert scored.summary =~ "state ×0.6 conflict"
+
+      # The conflict's field is compared like any other rule's.
+      assert used_for(
+               explain(%{rule_set: rule_set, staged: staged, golden: golden}),
+               "golden",
+               "state"
+             )
+    end
+
+    test "a conflict that did not apply, and one with a side missing, say so" do
+      rules = [
+        %{"name" => "c", "kind" => "conflict", "field" => "state", "factor" => 0.6},
+        %{"name" => "d", "kind" => "conflict", "field" => "zone", "factor" => 0.6}
+      ]
+
+      {_score, parts} = Match.score(rules, %{"state" => "ON"}, %{"state" => "on", "zone" => "a"})
+      scored = hd(explain(%{}, [], candidate(%{explanation: parts})).steps)
+
+      assert scored.summary =~ "c no conflict"
+      assert scored.summary =~ "d missing"
+      refute scored.summary =~ "independent"
+    end
   end
 
   describe "the compared values" do

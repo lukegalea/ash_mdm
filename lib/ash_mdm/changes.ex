@@ -11,6 +11,10 @@ defmodule AshMdm.Changes.SetContentHash do
   several hash a map keyed by field name (a rule set's `rules` and
   `survivorship`). A field the resource does not have raises: a hash of
   nothing would be a valid-looking constant.
+
+  `defaults:` is a keyword list of fields hashed only when they differ from
+  the given value (or nil), so a field added to a resource later leaves every
+  hash that never set it as it was.
   """
 
   use Ash.Resource.Change
@@ -38,16 +42,21 @@ defmodule AshMdm.Changes.SetContentHash do
     end
 
     Ash.Changeset.before_action(changeset, fn changeset ->
-      hash = AshMdm.Mapping.ContentHash.hash!(content(changeset, fields))
+      hash = AshMdm.Mapping.ContentHash.hash!(content(changeset, fields, opts[:defaults] || []))
 
       Ash.Changeset.force_change_attribute(changeset, :content_hash, hash)
     end)
   end
 
-  defp content(changeset, [field]), do: Ash.Changeset.get_attribute(changeset, field)
+  defp content(changeset, [field], _defaults), do: Ash.Changeset.get_attribute(changeset, field)
 
-  defp content(changeset, fields),
-    do: Map.new(fields, &{&1, Ash.Changeset.get_attribute(changeset, &1)})
+  defp content(changeset, fields, defaults) do
+    for field <- fields,
+        value <- [Ash.Changeset.get_attribute(changeset, field)],
+        not (Keyword.has_key?(defaults, field) and value in [nil, defaults[field]]),
+        into: %{},
+        do: {field, value}
+  end
 end
 
 defmodule AshMdm.Changes.OpenVersionChain do
@@ -76,6 +85,11 @@ defmodule AshMdm.Changes.LinkVersionChain do
   `root_id`, `version + 1`, `supersedes_id`. The predecessor is read in the
   changeset's tenant and is untouched — nothing is overwritten, ever. One that
   cannot be found there is a refusal on that argument.
+
+  `:inherit` copies attributes from the predecessor. `:inherit_unless_given`
+  sets each attribute from the action argument of the same name when the
+  caller gave one, and from the predecessor otherwise, so a successor keeps
+  what the caller did not mean to change.
   """
 
   use Ash.Resource.Change
@@ -89,7 +103,7 @@ defmodule AshMdm.Changes.LinkVersionChain do
 
       case Ash.get(changeset.resource, id, tenant: changeset.tenant, authorize?: false) do
         {:ok, predecessor} ->
-          link(changeset, predecessor, opts[:inherit])
+          link(changeset, predecessor, opts)
 
         {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Query.NotFound{}]}} ->
           Ash.Changeset.add_error(changeset, field: argument, message: "no such version")
@@ -100,9 +114,20 @@ defmodule AshMdm.Changes.LinkVersionChain do
     end)
   end
 
-  defp link(changeset, predecessor, inherit) do
-    inherit
-    |> List.wrap()
+  defp link(changeset, predecessor, opts) do
+    optional = List.wrap(opts[:inherit_unless_given])
+    given = Enum.reject(optional, &is_nil(Ash.Changeset.get_argument(changeset, &1)))
+
+    changeset =
+      Enum.reduce(given, changeset, fn attribute, changeset ->
+        Ash.Changeset.force_change_attribute(
+          changeset,
+          attribute,
+          Ash.Changeset.get_argument(changeset, attribute)
+        )
+      end)
+
+    (List.wrap(opts[:inherit]) ++ (optional -- given))
     |> Enum.reduce(changeset, fn attribute, changeset ->
       Ash.Changeset.force_change_attribute(
         changeset,

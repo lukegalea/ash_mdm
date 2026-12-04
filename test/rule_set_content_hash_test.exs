@@ -77,6 +77,89 @@ defmodule AshMdm.RuleSetContentHashTest do
              draft!(survivorship: nil, rules: [%{"name" => "other"}]).content_hash
   end
 
+  describe "how evidence combines" do
+    test "a set that keeps the default weighted mean hashes as it did before combine existed" do
+      expected = ContentHash.hash!(%{rules: @rules, survivorship: @survivorship})
+
+      assert draft!([]).content_hash == expected
+      assert draft!(combine: "weighted_mean").content_hash == expected
+    end
+
+    test "a set with no survivorship hashes its nil survivorship, as before" do
+      assert draft!(survivorship: nil).content_hash ==
+               ContentHash.hash!(%{rules: @rules, survivorship: nil})
+    end
+
+    test "choosing independent changes the hash" do
+      independent = draft!(combine: "independent")
+
+      refute independent.content_hash == draft!([]).content_hash
+
+      assert independent.content_hash ==
+               ContentHash.hash!(%{
+                 rules: @rules,
+                 survivorship: @survivorship,
+                 combine: "independent"
+               })
+    end
+
+    for {label, change} <- [
+          {"a guard", %{"unless_agreed" => ["other"]}},
+          {"a guard's kind", %{"when_agreed" => ["other"]}},
+          {"a group in a guard", %{"unless_agreed" => [["other", "third"]]}},
+          {"a fuzzy min", %{"kind" => "fuzzy", "field" => "email", "min" => 0.9}},
+          {"a conflict factor", %{"kind" => "conflict", "field" => "email", "factor" => 0.5}},
+          {"an overlap with no measure", %{"kind" => "overlap", "field" => "email"}}
+        ] do
+      test "#{label} is part of the hash" do
+        changed = [Map.merge(hd(@rules), unquote(Macro.escape(change)))]
+        refute draft!(rules: changed).content_hash == draft!([]).content_hash
+      end
+    end
+
+    test "a fuzzy min, a factor or a guard that differs in value hashes differently" do
+      base = %{"name" => "c", "kind" => "conflict", "field" => "state", "factor" => 0.5}
+      fuzzy = %{"name" => "f", "kind" => "fuzzy", "field" => "name", "min" => 0.9}
+
+      for {one, two} <- [
+            {base, %{base | "factor" => 0.6}},
+            {fuzzy, %{fuzzy | "min" => 0.88}},
+            {Map.put(base, "unless_agreed", ["f"]), Map.put(base, "when_agreed", ["f"])},
+            {Map.put(base, "unless_agreed", [["f", "e"]]),
+             Map.put(base, "unless_agreed", ["f", "e"])}
+          ] do
+        refute draft!(rules: [one]).content_hash == draft!(rules: [two]).content_hash
+      end
+    end
+
+    test "a successor keeps its predecessor's combine and hash unless it is given one" do
+      first = draft!(combine: "independent")
+
+      successor = fn args ->
+        MatchRuleSet
+        |> Ash.Changeset.for_create(
+          :create_version,
+          Map.merge(
+            %{from_rule_set_id: first.id, rules: @rules, survivorship: @survivorship},
+            args
+          ),
+          authorize?: false
+        )
+        |> Ash.create!()
+      end
+
+      kept = successor.(%{})
+      assert kept.combine == "independent"
+      assert kept.content_hash == first.content_hash
+
+      changed = successor.(%{combine: "weighted_mean"})
+      assert changed.combine == "weighted_mean"
+
+      assert changed.content_hash ==
+               ContentHash.hash!(%{rules: @rules, survivorship: @survivorship})
+    end
+  end
+
   describe "ContentHash" do
     test "key order does not matter in a map too large to iterate sorted" do
       pairs = for n <- 1..100, do: {"key_#{n}", n}

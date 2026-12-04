@@ -11,10 +11,49 @@ defmodule AshMdm.Match do
 
   @moduledoc since: "0.1.0"
 
+  @combines ~w(weighted_mean independent)
+  @evidence_kinds ~w(exact fuzzy overlap)
+  @guards ~w(unless_agreed when_agreed)
+
+  @doc """
+  How a rule set's evidence combines into one score: `"weighted_mean"` (the
+  default) or `"independent"`. See `score/4`.
+  """
+  @spec combines() :: [String.t()]
+  def combines, do: @combines
+
+  @doc "The rule kinds whose agreement is evidence of a match, as opposed to `conflict`."
+  @spec evidence_kinds() :: [String.t()]
+  def evidence_kinds, do: @evidence_kinds
+
+  @doc "The guard keys a rule may carry: `unless_agreed` and `when_agreed`."
+  @spec guards() :: [String.t()]
+  def guards, do: @guards
+
+  @doc """
+  Scores one pair against a rule set, reading its `rules` and `combine`:
+  `score(rule_set, staged, golden)` is `score(rule_set.rules, staged,
+  golden, combine: rule_set.combine)`. Passing the rule set is the safe
+  form, since a scorer that forgets `combine` scores an `independent` set
+  as a weighted mean.
+
+  Given a list of rules, scores under the default weighted mean, exactly as
+  `score/4` with no options.
+  """
+  @spec score([map()] | %{required(:rules) => [map()], optional(atom()) => term()}, map(), map()) ::
+          {Decimal.t(), map()}
+  def score(rules_or_rule_set, staged_map, golden_map)
+
+  def score(rules, staged_map, golden_map) when is_list(rules),
+    do: score(rules, staged_map, golden_map, [])
+
+  def score(%{rules: rules} = rule_set, staged_map, golden_map),
+    do: score(rules, staged_map, golden_map, combine: Map.get(rule_set, :combine))
+
   @doc """
   Scores one (staged, golden) pair against a rule set's rules and returns
-  `{score, explanation}` where score ∈ [0, 1] (normalized by total weight)
-  and explanation maps rule name → contribution.
+  `{score, explanation}` where score ∈ [0, 1] and explanation maps rule name
+  → contribution.
 
   Rule shapes (string-keyed JSON):
 
@@ -26,9 +65,30 @@ defmodule AshMdm.Match do
   `standardize` is optional and runs after trim and lowercase; see
   `AshMdm.Standardize`.
 
+  ## How the evidence combines
+
+  `combine:` is the rule set's `combine`, `"weighted_mean"` when nil:
+
+    * `"weighted_mean"`: `Σ w·c / Σ w` over the rules that count, where `c`
+      is a rule's comparison in [0, 1] and `w` its weight (1.0 when absent).
+      A rule whose value is missing still counts, with `c` = 0, so a pair
+      with one strong signal and nothing else scores low.
+    * `"independent"`: each weight is the probability that the rule's
+      agreement alone means the two records are one entity, and the rules
+      are independent evidence: `1 − Π(1 − w·c)` over the rules that count.
+      A missing value adds nothing, two medium signals outrank one, and one
+      strong signal is enough. Weights must be in (0, 1], which activation
+      checks (`AshMdm.Validations.ValidMatchRules`).
+
+  Either way the result is then multiplied by the `factor` of every
+  conflict rule that applied. Any other `combine` raises `ArgumentError`.
+
+  ## Overlap
+
   An `overlap` rule compares a list-valued field as a set, for evidence such
   as two people attending the same meetings:
 
+      %{"name" => "shared_contact", "kind" => "overlap", "field" => "contact_ids"}
       %{"name" => "shared_meetings", "kind" => "overlap", "field" => "meeting_ids",
         "measure" => "count", "threshold" => 2, "weight" => 1.0}
       %{"name" => "shared_threads", "kind" => "overlap", "field" => "thread_ids",
@@ -38,11 +98,53 @@ defmodule AshMdm.Match do
   are dropped and duplicates collapse. `"measure"` is `"count"` (at least
   `threshold` items in common, a whole number of 1 or more) or `"jaccard"`
   (shared items over all items, at least `threshold`, a number above 0 and up
-  to 1). The rule contributes 1 when the threshold is met and 0 when it is
-  not, and its explanation entry carries `"detail"`: `"measure"`, `"threshold"`,
-  `"shared"`, `"union"` and `"value"`. An empty or absent list on either side
-  is `"missing"`: two people with no recorded meetings are not evidence of
-  anything.
+  to 1). With neither `measure` nor `threshold` the rule asks whether the two
+  lists share at least one value (`count`, 1). The rule contributes 1 when the
+  threshold is met and 0 when it is not, and its explanation entry carries
+  `"detail"`: `"measure"`, `"threshold"`, `"shared"`, `"union"` and `"value"`.
+  An empty or absent list on either side is `"missing"`: two people with no
+  recorded meetings are not evidence of anything.
+
+  ## Fuzzy `min`
+
+  A fuzzy rule may carry `"min"`, in (0, 1]: a similarity below it
+  contributes 0, so a weak resemblance is not evidence at all. Its entry's
+  `"detail"` carries `"similarity"` and `"min"`.
+
+  ## Conflict rules
+
+      %{"name" => "region_conflict", "kind" => "conflict", "field" => "region",
+        "factor" => 0.5}
+
+  When both sides state the field and the compared values differ, the score
+  is multiplied by `factor`, in (0, 1]. A value missing on either side is not
+  a conflict. A conflict rule has no weight and is not evidence: it never
+  counts towards the mean or the product, and a guard cannot name it. Its
+  entry is `%{"factor" => f, "applied" => boolean}`, with `"missing" => true`
+  when a side had no value.
+
+  ## Guards
+
+  Any rule may carry `"unless_agreed"` or `"when_agreed"` (or both), a list
+  whose items are rule names or groups of rule names:
+
+      %{"name" => "postal", ..., "unless_agreed" => ["street", "address_line"]}
+      %{"name" => "name_conflict", ..., "unless_agreed" => [["email", "phone"]]}
+
+  An item agreed when its rule agreed, a group when every rule in it agreed.
+  The guarded rule counts only when no item of `unless_agreed` agreed, and
+  when at least one item of `when_agreed` did. A rule agreed when it was not
+  missing and its comparison reached 1, or for a fuzzy rule with `min`, at
+  least `min`. Guards are one level deep: a guard names unguarded evidence
+  rules only, which activation checks.
+
+  A guarded rule's entry carries `"guard"`, with each guard's items and the
+  ones that agreed. A rule its guard switched off carries `"suppressed" =>
+  true` and `"suppressed_by"`, keeps its `"c"` for the reader, and adds
+  nothing to the score: not to the mean's denominator, not to the product,
+  and a suppressed conflict does not apply.
+
+  ## Missing values
 
   Missing values on either side contribute 0 and the rule's entry gains
   `"missing" => true`, so a calibration can tell "no data" from "disagreed". An
@@ -51,28 +153,161 @@ defmodule AshMdm.Match do
   Absence is never evidence of a match, and a blank or whitespace-only value,
   including one a standardizer has emptied, is absence.
   """
-  @spec score([map()], map(), map()) :: {Decimal.t(), map()}
-  def score(rules, staged_map, golden_map) when is_list(rules) do
-    {total_weight, parts} =
-      Enum.reduce(rules, {Decimal.new(0), %{}}, fn rule, {w, exp} ->
-        rule_weight = Decimal.from_float(rule_weight(rule) / 1)
-        part = rule |> contribution(staged_map, golden_map) |> part(rule_weight)
+  @spec score([map()], map(), map(), keyword()) :: {Decimal.t(), map()}
+  def score(rules, staged_map, golden_map, opts) when is_list(rules) and is_list(opts) do
+    combine = combine!(Keyword.get(opts, :combine))
+    judged = Enum.map(rules, &{&1, contribution(&1, staged_map, golden_map)})
+    agreed = agreed(judged)
 
-        {Decimal.add(w, rule_weight), Map.put(exp, rule["name"], part)}
+    {total_weight, parts} =
+      Enum.reduce(judged, {Decimal.new(0), %{}}, fn {rule, judgement}, {w, exp} ->
+        {counted_weight, part} = entry(rule, judgement, agreed)
+
+        {Decimal.add(w, counted_weight), Map.put(exp, rule["name"], part)}
       end)
 
-    score =
-      if Decimal.eq?(total_weight, 0) do
-        Decimal.new(0)
-      else
-        Enum.reduce(parts, Decimal.new(0), fn {_name, %{"w" => w, "c" => c}}, acc ->
-          Decimal.add(acc, Decimal.mult(w, c))
-        end)
-        |> Decimal.div(total_weight)
-      end
+    score = parts |> combined(total_weight, combine) |> apply_conflicts(parts)
 
     {score, parts}
   end
+
+  defp combine!(nil), do: "weighted_mean"
+  defp combine!(combine) when combine in @combines, do: combine
+
+  defp combine!(other),
+    do:
+      raise(
+        ArgumentError,
+        "unknown combine #{inspect(other)}; expected one of #{inspect(@combines)}"
+      )
+
+  # The weight an evidence part adds to the mean's denominator: none when its
+  # guard switched it off.
+  defp entry(%{"kind" => "conflict"} = rule, judgement, agreed) do
+    part =
+      case judgement do
+        :missing -> %{"factor" => factor(rule), "applied" => false, "missing" => true}
+        {:conflict, differ?} -> %{"factor" => factor(rule), "applied" => differ?}
+      end
+
+    case guarded(rule, part, agreed) do
+      {:suppressed, part} -> {Decimal.new(0), Map.put(part, "applied", false)}
+      {:counted, part} -> {Decimal.new(0), part}
+    end
+  end
+
+  defp entry(rule, judgement, agreed) do
+    weight = Decimal.from_float(rule_weight(rule) / 1)
+
+    case guarded(rule, part(judgement, weight), agreed) do
+      {:suppressed, part} -> {Decimal.new(0), part}
+      {:counted, part} -> {weight, part}
+    end
+  end
+
+  defp combined(parts, total_weight, "weighted_mean") do
+    if Decimal.eq?(total_weight, 0) do
+      Decimal.new(0)
+    else
+      parts
+      |> Enum.reduce(Decimal.new(0), fn {_name, part}, acc ->
+        if counted_evidence?(part),
+          do: Decimal.add(acc, Decimal.mult(part["w"], part["c"])),
+          else: acc
+      end)
+      |> Decimal.div(total_weight)
+    end
+  end
+
+  defp combined(parts, _total_weight, "independent") do
+    none_of =
+      Enum.reduce(parts, Decimal.new(1), fn {_name, part}, acc ->
+        if counted_evidence?(part),
+          do: Decimal.mult(acc, Decimal.sub(1, Decimal.mult(part["w"], part["c"]))),
+          else: acc
+      end)
+
+    Decimal.sub(1, none_of)
+  end
+
+  defp counted_evidence?(%{"w" => _, "c" => _} = part), do: not Map.get(part, "suppressed", false)
+  defp counted_evidence?(_conflict), do: false
+
+  # Only conflicts that applied touch the score, so a rule set without them
+  # keeps its exact score.
+  defp apply_conflicts(score, parts) do
+    Enum.reduce(parts, score, fn
+      {_name, %{"factor" => factor, "applied" => true}}, acc -> Decimal.mult(acc, factor)
+      _part, acc -> acc
+    end)
+  end
+
+  defp factor(%{"factor" => f}) when is_number(f), do: Decimal.from_float(f / 1)
+  defp factor(_rule), do: Decimal.new(1)
+
+  # The rules whose agreement a guard may test: unguarded evidence rules
+  # that agreed. A guarded rule is never among them, so guards cannot chain
+  # whatever order the rules are in.
+  defp agreed(judged) do
+    for {rule, judgement} <- judged,
+        rule["kind"] in @evidence_kinds,
+        not guarded?(rule),
+        agrees?(rule, judgement),
+        into: MapSet.new(),
+        do: rule["name"]
+  end
+
+  defp guarded?(rule), do: Enum.any?(@guards, &Map.has_key?(rule, &1))
+
+  defp agrees?(_rule, :missing), do: false
+  defp agrees?(rule, {:detail, c, _detail}), do: agrees?(rule, c)
+
+  defp agrees?(%{"kind" => "fuzzy", "min" => min}, %Decimal{} = c) when is_number(min),
+    do: Decimal.compare(c, Decimal.from_float(min / 1)) != :lt
+
+  defp agrees?(_rule, %Decimal{} = c), do: Decimal.eq?(c, 1)
+
+  defp guarded(rule, part, agreed) do
+    case Enum.filter(@guards, &Map.has_key?(rule, &1)) do
+      [] ->
+        {:counted, part}
+
+      present ->
+        tested = Map.new(present, &{&1, guard_test(rule[&1], agreed)})
+
+        suppressed_by =
+          Enum.filter(present, fn
+            "unless_agreed" -> tested["unless_agreed"]["agreed"] != []
+            "when_agreed" -> tested["when_agreed"]["agreed"] == []
+          end)
+
+        part = Map.put(part, "guard", tested)
+
+        case suppressed_by do
+          [] ->
+            {:counted, part}
+
+          by ->
+            {:suppressed, Map.merge(part, %{"suppressed" => true, "suppressed_by" => by})}
+        end
+    end
+  end
+
+  defp guard_test(items, agreed) do
+    items = List.wrap(items)
+
+    %{
+      "items" => items,
+      "agreed" => Enum.filter(items, &item_agreed?(&1, agreed))
+    }
+  end
+
+  defp item_agreed?(name, agreed) when is_binary(name), do: MapSet.member?(agreed, name)
+
+  defp item_agreed?([_ | _] = group, agreed),
+    do: Enum.all?(group, &(is_binary(&1) and MapSet.member?(agreed, &1)))
+
+  defp item_agreed?(_malformed, _agreed), do: false
 
   defp rule_weight(%{"weight" => w}) when is_number(w) and w > 0, do: w * 1.0
   defp rule_weight(_), do: 1.0
@@ -105,11 +340,18 @@ defmodule AshMdm.Match do
         :missing
 
       s == g ->
-        Decimal.new(1)
+        at_least_min(Decimal.new(1), rule)
 
       true ->
-        similarity(s, g, rule["algorithm"] || "levenshtein")
+        s |> similarity(g, rule["algorithm"] || "levenshtein") |> at_least_min(rule)
     end
+  end
+
+  defp contribution(%{"kind" => "conflict"} = rule, staged, golden) do
+    s = normalized(staged[rule["field"]], rule)
+    g = normalized(golden[rule["field"]], rule)
+
+    if is_nil(s) or is_nil(g), do: :missing, else: {:conflict, s != g}
   end
 
   defp contribution(%{"kind" => "overlap", "field" => field} = rule, staged, golden) do
@@ -122,13 +364,14 @@ defmodule AshMdm.Match do
       shared = s |> MapSet.intersection(g) |> MapSet.size()
       union = MapSet.size(s) + MapSet.size(g) - shared
       measure = rule["measure"] || "count"
+      threshold = threshold(measure, rule["threshold"])
       value = if measure == "jaccard", do: shared / union, else: shared
-      met? = value >= rule["threshold"]
+      met? = value >= threshold
 
       {:detail, Decimal.new(if(met?, do: 1, else: 0)),
        %{
          "measure" => measure,
-         "threshold" => rule["threshold"],
+         "threshold" => threshold,
          "shared" => shared,
          "union" => union,
          "value" => value
@@ -137,6 +380,20 @@ defmodule AshMdm.Match do
   end
 
   defp contribution(_unknown_kind, _staged, _golden), do: Decimal.new(0)
+
+  defp threshold("count", nil), do: 1
+  defp threshold(_measure, threshold), do: threshold
+
+  defp at_least_min(similarity, %{"min" => min}) when is_number(min) do
+    contribution =
+      if Decimal.compare(similarity, Decimal.from_float(min / 1)) == :lt,
+        do: Decimal.new(0),
+        else: similarity
+
+    {:detail, contribution, %{"similarity" => similarity, "min" => min}}
+  end
+
+  defp at_least_min(similarity, _rule), do: similarity
 
   defp item_set(value, rule) do
     value
@@ -184,7 +441,8 @@ defmodule AshMdm.Match do
       [%{"rule" => "name_fuzzy", "field" => "name", "raw" => "Acme Ltd.",
          "compared" => "acme", "standardize" => ["legal_suffix"], "absent" => false}]
 
-  An `overlap` rule's compared value is its sorted list of distinct items.
+  An `overlap` rule's compared value is its sorted list of distinct items; a
+  `conflict` rule compares its field like a fuzzy rule.
   A rule of an unknown kind compares nothing and has no entry.
   """
   @spec compared([map()], map()) :: [map()]
@@ -217,6 +475,7 @@ defmodule AshMdm.Match do
   defp rule_fields(%{"kind" => "exact", "fields" => fields}) when is_list(fields), do: fields
   defp rule_fields(%{"kind" => "fuzzy", "field" => field}), do: [field]
   defp rule_fields(%{"kind" => "overlap", "field" => field}), do: [field]
+  defp rule_fields(%{"kind" => "conflict", "field" => field}), do: [field]
   defp rule_fields(_unknown_kind), do: []
 
   defp normalized(value, rule), do: compared_value(value, rule)

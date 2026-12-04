@@ -98,7 +98,9 @@ defmodule AshMdm.Resources do
   retires the previously active set for the same `golden_resource` (within
   `organization_id` when the host's base supplies it) and refuses unknown
   survivorship strategies (`AshMdm.Validations.ValidSurvivorship`). `:draft`
-  stamps `content_hash` over `rules` and `survivorship`. Options:
+  stamps `content_hash` over `rules`, `survivorship` and, when it is not the
+  default, `combine`, which says how the rules' evidence combines
+  (`AshMdm.Match.score/4`). Options:
 
     * `:repo`, `:table` — required; the macro owns the `postgres` block,
       including the **one-active** partial unique index on `golden_resource`.
@@ -359,6 +361,21 @@ defmodule AshMdm.Resources do
           public? true
         end
 
+        attribute :combine, :string do
+          allow_nil? false
+          public? true
+          default "weighted_mean"
+          constraints max_length: 64
+
+          description """
+          How the rules' evidence combines into one score (AshMdm.Match.score/4):
+          weighted_mean, the default, or independent, under which each weight is
+          a probability. Activation refuses any other value. Part of
+          content_hash when it is not the default, so a set that never chose
+          keeps the hash it had.
+          """
+        end
+
         attribute :status, :atom do
           allow_nil? false
           public? true
@@ -389,7 +406,7 @@ defmodule AshMdm.Resources do
         attribute :content_hash, :string do
           public? true
 
-          description "SHA-256 over canonical JSON of rules and survivorship (AshMdm.Mapping.ContentHash)."
+          description "SHA-256 over canonical JSON of rules, survivorship and a non-default combine (AshMdm.Mapping.ContentHash)."
         end
 
         create_timestamp :inserted_at
@@ -402,8 +419,11 @@ defmodule AshMdm.Resources do
         end
 
         create :draft do
-          accept [:golden_resource, :scope, :rules, :survivorship]
-          change {AshMdm.Changes.SetContentHash, fields: [:rules, :survivorship]}
+          accept [:golden_resource, :scope, :rules, :survivorship, :combine]
+
+          change {AshMdm.Changes.SetContentHash,
+                  fields: [:rules, :survivorship, :combine], defaults: [combine: "weighted_mean"]}
+
           change AshMdm.Changes.OpenVersionChain
         end
 
@@ -414,11 +434,20 @@ defmodule AshMdm.Resources do
             allow_nil? false
           end
 
-          accept [:rules, :survivorship]
-          change {AshMdm.Changes.SetContentHash, fields: [:rules, :survivorship]}
+          argument :combine, :string do
+            description "The successor's combine; the predecessor's when not given."
+          end
 
+          accept [:rules, :survivorship]
+
+          # The chain is linked first: the hash covers the combine it inherits.
           change {AshMdm.Changes.LinkVersionChain,
-                  argument: :from_rule_set_id, inherit: [:golden_resource, :scope]}
+                  argument: :from_rule_set_id,
+                  inherit: [:golden_resource, :scope],
+                  inherit_unless_given: [:combine]}
+
+          change {AshMdm.Changes.SetContentHash,
+                  fields: [:rules, :survivorship, :combine], defaults: [combine: "weighted_mean"]}
         end
 
         update :activate do
