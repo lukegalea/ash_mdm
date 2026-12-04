@@ -40,6 +40,7 @@ defmodule AshMdm.MixProject do
       # BIZEV-3/4 floors: temporal SourceRecord landing and the event ledger.
       {:ash, "~> 3.34"},
       {:ash_postgres, "~> 2.14"},
+      # Owns the keyed-digest contract (E.164 phones); `AshMdm.Digest` delegates to it.
       {:ash_discrete_business_events, github: "lukegalea/ash_discrete_business_events"},
       {:spark, "~> 2.0"},
       {:jason, "~> 1.4"},

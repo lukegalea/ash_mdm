@@ -13,6 +13,8 @@ defmodule AshMdm.Fixtures do
   resources do
     resource AshMdm.Fixtures.Mapping
     resource AshMdm.Fixtures.Person
+    resource AshMdm.Fixtures.GovernedPerson
+    resource AshMdm.Fixtures.MisgovernedPerson
     resource AshMdm.Fixtures.MatchRuleSet
     resource AshMdm.Fixtures.TenantMatchRuleSet
     resource AshMdm.Fixtures.MatchCandidate
@@ -60,6 +62,42 @@ defmodule AshMdm.Fixtures.Person do
       accept [:name, :email, :tier, :joined_on]
     end
   end
+end
+
+defmodule AshMdm.Fixtures.GovernedPerson do
+  @moduledoc """
+  A golden entity that names the attributes its mappings govern: `region`
+  is set once on create and `email_digest` is derived, so no mapping
+  accounts for either.
+  """
+
+  use Ash.Resource, domain: AshMdm.Fixtures
+
+  attributes do
+    uuid_primary_key :id
+
+    attribute :name, :string, public?: true
+    attribute :email, :ci_string, public?: true
+    attribute :region, :string, public?: true
+    attribute :email_digest, :string, public?: true
+  end
+
+  def mdm_mapped_attributes, do: [:name, :email]
+end
+
+defmodule AshMdm.Fixtures.MisgovernedPerson do
+  @moduledoc "Names an attribute it does not have among those it governs."
+
+  use Ash.Resource, domain: AshMdm.Fixtures
+
+  attributes do
+    uuid_primary_key :id
+
+    attribute :name, :string, public?: true
+    attribute :email, :ci_string, public?: true
+  end
+
+  def mdm_mapped_attributes, do: [:name, :emial]
 end
 
 defmodule AshMdm.Fixtures.Mapping do

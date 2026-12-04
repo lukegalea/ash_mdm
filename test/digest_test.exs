@@ -8,9 +8,11 @@ defmodule AshMdm.DigestTest do
   a secret the host's `{module, function, args}` returns each time.
   """
 
-  # async: false: two tests set the package's :digest_secret.
+  # async: false: the tests set the digest secrets and the default country
+  # code, which are application env.
   use ExUnit.Case, async: false
 
+  alias AshDiscreteBusinessEvents.Mappings.Digest, as: Contract
   alias AshMdm.Digest
   alias AshMdm.Mapping.{Evaluator, Validator}
 
@@ -18,9 +20,9 @@ defmodule AshMdm.DigestTest do
 
   @secret {String, :duplicate, ["k", 32]}
 
-  # The shared vectors: the same inputs, secret and digests appear in every
-  # package that implements this digest contract, so their digests compare
-  # equal.
+  # The shared vectors of the digest contract, as the landing package's
+  # test/digest_test.exs states them: the same inputs, secret and digests
+  # hold in every package that digests, so their digests compare equal.
   @vectors [
     {"email", "  Jane.Doe@Example.COM ", "jane.doe@example.com",
      "a7a5e5854a251683ffa032c41afbb970213105c294c3349b502d56ea32d89a42"},
@@ -29,6 +31,44 @@ defmodule AshMdm.DigestTest do
     {"none", "Synthetic Value 42", "Synthetic Value 42",
      "f2784317156bec33396ff2924df4d8803eee912671d4b50c402cecc22446fa9b"}
   ]
+
+  # Default country code "1" for the national spellings.
+  @nanp_digest "a65dced4a97c1b0a4cd2298d8d92952a6083e48746549b665f7c3a03702544c0"
+  @nanp_spellings [
+    "+1 416 555 0199",
+    "416-555-0199",
+    "1-416-555-0199",
+    "+1 416 555 0199 ext. 12",
+    "416.555.0199 x12",
+    "+1-416-555-0199;ext=12"
+  ]
+
+  # Default country code "44".
+  @uk_digest "290cd181a149eb35649a39089f65cdcb82438248a6c643ca0d1acd18158e6521"
+
+  @env [
+    {:ash_mdm, :digest_secret},
+    {:ash_discrete_business_events, :digest_secret},
+    {:ash_discrete_business_events, :default_country_code}
+  ]
+
+  # Every test starts with no secret and no default country code configured,
+  # and puts the application env back as it found it.
+  setup do
+    previous = for {app, key} <- @env, do: {app, key, Application.fetch_env(app, key)}
+    Enum.each(@env, fn {app, key} -> Application.delete_env(app, key) end)
+
+    on_exit(fn ->
+      for {app, key, value} <- previous do
+        case value do
+          {:ok, value} -> Application.put_env(app, key, value)
+          :error -> Application.delete_env(app, key)
+        end
+      end
+    end)
+  end
+
+  defp put_env(app, key, value), do: Application.put_env(app, key, value)
 
   defmodule Secrets do
     @moduledoc false
@@ -41,7 +81,7 @@ defmodule AshMdm.DigestTest do
     def value(value), do: value
   end
 
-  describe "hex/3" do
+  describe "the shared vectors" do
     for {normalize, input, normalized, digest} <- @vectors do
       test "the #{normalize} vector" do
         assert Digest.normalize(unquote(input), unquote(normalize)) == {:ok, unquote(normalized)}
@@ -49,39 +89,54 @@ defmodule AshMdm.DigestTest do
       end
     end
 
-    test "is HMAC-SHA256 of the normalised value, lowercase hex" do
-      expected =
-        :crypto.mac(:hmac, :sha256, String.duplicate("k", 32), "jane.doe@example.com")
-        |> Base.encode16(case: :lower)
+    test "every spelling of one phone number is one E.164 value and one digest" do
+      put_env(:ash_discrete_business_events, :default_country_code, "1")
 
-      assert Digest.hex("JANE.DOE@EXAMPLE.COM", "email", @secret) == {:ok, expected}
+      for input <- @nanp_spellings do
+        assert Digest.normalize(input, "phone") == {:ok, "+14165550199"}, inspect(input)
+        assert Digest.hex(input, "phone", @secret) == {:ok, @nanp_digest}, inspect(input)
+      end
     end
 
+    test "the national trunk zero is not part of the number" do
+      put_env(:ash_discrete_business_events, :default_country_code, "44")
+
+      for input <- ["+44 (0)20 7946 0000", "020 7946 0000"] do
+        assert Digest.hex(input, "phone", @secret) == {:ok, @uk_digest}, inspect(input)
+      end
+    end
+
+    test "agree with the landing package's digest under the same secret" do
+      put_env(:ash_discrete_business_events, :digest_secret, @secret)
+      put_env(:ash_discrete_business_events, :default_country_code, "1")
+
+      inputs =
+        Enum.map(@vectors, fn {normalize, input, _, _} -> {normalize, input} end) ++
+          Enum.map(@nanp_spellings, &{"phone", &1})
+
+      for {normalize, input} <- inputs do
+        assert Digest.hex(input, normalize, @secret) ==
+                 Contract.digest(input, String.to_existing_atom(normalize)),
+               inspect(input)
+      end
+    end
+  end
+
+  describe "hex/3" do
     test "an atom normalisation reads as its string" do
       assert Digest.hex("Acme-0042", :none, @secret) == Digest.hex("Acme-0042", "none", @secret)
     end
 
-    test "phone keeps only a leading plus" do
-      assert Digest.normalize(" +44 20 7946 0000", "phone") == {:ok, "+442079460000"}
-      assert Digest.normalize("(020) 7946-0000 +1", "phone") == {:ok, "020794600001"}
-      assert Digest.normalize("+ext", "phone") == {:ok, nil}
+    test "a national phone number with no default country code is refused, never guessed" do
+      assert {:error, message} = Digest.hex("416-555-0199", "phone", @secret)
+      assert message =~ ":default_country_code"
+      refute message =~ "555"
     end
 
-    test "none leaves the value as it is, so case and spacing matter" do
-      refute Digest.hex("Acme-0042", "none", @secret) == Digest.hex("acme-0042", "none", @secret)
-      refute Digest.hex("Acme-0042 ", "none", @secret) == Digest.hex("Acme-0042", "none", @secret)
-    end
+    test "an integer is read as a national number" do
+      put_env(:ash_discrete_business_events, :default_country_code, "1")
 
-    test "a nil or blank input has no digest" do
-      for {value, normalize} <- [
-            {nil, "email"},
-            {"", "email"},
-            {"  ", "phone"},
-            {"- ()", "phone"},
-            {" ", "none"}
-          ] do
-        assert Digest.hex(value, normalize, @secret) == {:ok, nil}
-      end
+      assert Digest.hex(4_165_550_199, "phone", @secret) == {:ok, @nanp_digest}
     end
 
     test "the secret is checked even for a value with no digest" do
@@ -114,16 +169,52 @@ defmodule AshMdm.DigestTest do
                {:error, :bad_digest_secret}
     end
 
-    test "an integer is read as its digits" do
-      assert Digest.hex(15_550_100_199, "phone", @secret) ==
-               Digest.hex("15550100199", "phone", @secret)
-    end
-
     test "an unknown normalisation or a value that is neither string nor integer is an error" do
       assert Digest.hex("a@b.c", "domain", @secret) ==
                {:error, {:unknown_normalization, "domain"}}
 
-      assert Digest.hex(1.5, "phone", @secret) == {:error, {:not_a_string, 1.5}}
+      assert Digest.normalize("a@b.c", nil) == {:error, {:unknown_normalization, nil}}
+
+      assert {:error, message} = Digest.hex(1.5, "phone", @secret)
+      assert message =~ "must be a string"
+    end
+  end
+
+  describe "hex/2, under the configured secret" do
+    @email "  Jane.Doe@Example.COM "
+    @email_digest "a7a5e5854a251683ffa032c41afbb970213105c294c3349b502d56ea32d89a42"
+
+    test "reads the key the landing package reads" do
+      put_env(:ash_discrete_business_events, :digest_secret, @secret)
+
+      assert Digest.hex(@email, "email") == {:ok, @email_digest}
+    end
+
+    test "falls back to the package's own key" do
+      put_env(:ash_mdm, :digest_secret, @secret)
+
+      assert Digest.hex(@email, "email") == {:ok, @email_digest}
+    end
+
+    test "accepts both keys naming the same secret, and refuses two different ones" do
+      put_env(:ash_discrete_business_events, :digest_secret, @secret)
+      put_env(:ash_mdm, :digest_secret, @secret)
+
+      assert Digest.hex(@email, "email") == {:ok, @email_digest}
+
+      put_env(:ash_mdm, :digest_secret, {Secrets, :value, [String.duplicate("z", 32)]})
+
+      assert Digest.hex(@email, "email") == {:error, :conflicting_digest_secrets}
+    end
+
+    test "with neither key set there is no digest, even for a blank value" do
+      assert Digest.hex(" ", "email") == {:error, :no_digest_secret}
+    end
+
+    test "an unknown normalisation is an error under either key" do
+      put_env(:ash_discrete_business_events, :digest_secret, @secret)
+
+      assert Digest.hex("a@b.c", "domain") == {:error, {:unknown_normalization, "domain"}}
     end
   end
 
@@ -147,26 +238,39 @@ defmodule AshMdm.DigestTest do
                 }}
     end
 
-    test "falls back to the package's configured secret, read at run time" do
-      Application.put_env(:ash_mdm, :digest_secret, @secret)
-      on_exit(fn -> Application.delete_env(:ash_mdm, :digest_secret) end)
-
+    test "reads the configured secret at run time: the shared key, else the package's own" do
+      put_env(:ash_discrete_business_events, :digest_secret, @secret)
       assert {:ok, %{"email_digest" => "a7a5" <> _}} = Evaluator.run([rule("email")], @payload)
 
-      Application.put_env(
-        :ash_mdm,
-        :digest_secret,
-        {Secrets, :value, [String.duplicate("z", 32)]}
-      )
+      Application.delete_env(:ash_discrete_business_events, :digest_secret)
+      put_env(:ash_mdm, :digest_secret, @secret)
+      assert {:ok, %{"email_digest" => "a7a5" <> _}} = Evaluator.run([rule("email")], @payload)
 
+      put_env(:ash_mdm, :digest_secret, {Secrets, :value, [String.duplicate("z", 32)]})
       assert {:ok, %{"email_digest" => other}} = Evaluator.run([rule("email")], @payload)
       refute String.starts_with?(other, "a7a5")
     end
 
-    test "with no secret anywhere the rule fails" do
-      Application.delete_env(:ash_mdm, :digest_secret)
+    test "the run's secret wins over the configured one" do
+      put_env(:ash_discrete_business_events, :digest_secret, {Secrets, :value, ["short"]})
 
+      assert {:ok, %{"email_digest" => "a7a5" <> _}} =
+               Evaluator.run([rule("email")], @payload, digest_secret: @secret)
+    end
+
+    test "with no secret anywhere the rule fails" do
       assert {:error, {:rule, _, :no_digest_secret}} = Evaluator.run([rule("email")], @payload)
+    end
+
+    test "a refused phone number fails the rule without repeating it" do
+      phone = %{rule("phone") | "path" => "Contact.Phone"}
+
+      assert {:error, {:rule, _, message}} =
+               Evaluator.run([phone], %{"Contact" => %{"Phone" => "416-555-0199"}},
+                 digest_secret: @secret
+               )
+
+      refute message =~ "555"
     end
 
     test "a short secret fails the rule" do

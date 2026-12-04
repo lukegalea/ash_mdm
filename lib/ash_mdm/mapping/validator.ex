@@ -23,7 +23,10 @@ defmodule AshMdm.Mapping.Validator do
        An unexplained unmapped attribute is a validation error. On
        `:egress` the mapping reads backwards: rules account golden
        attributes by `path`, and each `target` must be a field declared in
-       `observed_schema`.
+       `observed_schema`. A target that exports `mdm_mapped_attributes/0`
+       (a list of attribute names) is accounted on those attributes alone,
+       whatever their visibility, and a listed name that is not one of its
+       attributes is an `:unknown_mapped_attribute` error.
     3. **Decode totality + injectivity** — the value table covers every
        observed value of its path (`observed_schema`), and no two keys decode
        to the same target value; a counterexample is reported either way.
@@ -46,9 +49,9 @@ defmodule AshMdm.Mapping.Validator do
   """
 
   @spec findings(map(), keyword()) :: %{errors: [map()], warnings: [map()]}
-  def findings(mapping, opts \\ []) do
+  def findings(mapping, _opts \\ []) do
     rules = decode_rules(mapping.field_rules)
-    target = target_attributes(mapping.target_resource, opts)
+    {target, mapped_attribute_errors} = mapped_attributes(mapping.target_resource)
 
     # Egress reads the mapping backwards: the PATH names the golden
     # attribute (accounted like ingress targets are), and the TARGET names
@@ -65,6 +68,7 @@ defmodule AshMdm.Mapping.Validator do
       [
         unknown_ops(rules),
         unknown_targets(mapping.target_resource),
+        mapped_attribute_errors,
         direction_errors,
         decode_problems(rules, mapping.observed_schema),
         missing_required_paths(rules, mapping.observed_schema),
@@ -358,15 +362,7 @@ defmodule AshMdm.Mapping.Validator do
   def unknown_target_findings(name), do: unknown_targets(name)
 
   defp target_attributes(name, _opts) when is_binary(name) do
-    allowlist = Application.get_env(:ash_mdm, :allowed_targets)
-
-    module =
-      case allowlist do
-        m when is_map(m) -> Map.get(m, name)
-        _ -> nil
-      end
-
-    case module do
+    case target_module(name) do
       nil -> {:unknown_target, name}
       mod -> target_attributes(mod, [])
     end
@@ -389,6 +385,47 @@ defmodule AshMdm.Mapping.Validator do
       {:unknown_target, mod}
     end
   end
+
+  # A target that exports `mdm_mapped_attributes/0` names the attributes its
+  # mappings write, and total accounting covers those alone: its other
+  # columns (a create-only partition key, a digest a change derives) are the
+  # resource's own business, not something every mapping must decline. A
+  # listed name that is not an attribute of the target is an error, so a typo
+  # cannot drop an attribute from accounting unnoticed. Returns the
+  # attributes to account for and those errors.
+  defp mapped_attributes(name) do
+    with mod when is_atom(mod) and not is_nil(mod) <- target_module(name),
+         true <- Code.ensure_loaded?(mod),
+         true <- function_exported?(mod, :spark_dsl_config, 0),
+         true <- function_exported?(mod, :mdm_mapped_attributes, 0) do
+      attributes = Ash.Resource.Info.attributes(mod)
+      known = MapSet.new(attributes, &to_string(&1.name))
+      governed = Enum.map(mod.mdm_mapped_attributes(), &to_string/1)
+
+      {{:ok,
+        for(
+          attribute <- attributes,
+          to_string(attribute.name) in governed,
+          do: %{name: attribute.name, type: attribute.type}
+        )},
+       for(
+         name <- governed,
+         not MapSet.member?(known, name),
+         do: %{check: :unknown_mapped_attribute, target: name}
+       )}
+    else
+      _ -> {target_attributes(name, []), []}
+    end
+  end
+
+  defp target_module(name) when is_binary(name) do
+    case Application.get_env(:ash_mdm, :allowed_targets) do
+      allowlist when is_map(allowlist) -> Map.get(allowlist, name)
+      _ -> nil
+    end
+  end
+
+  defp target_module(mod) when is_atom(mod), do: mod
 
   # Framework-owned attributes a mapping never accounts for: identity,
   # tenancy, provenance and lifecycle columns are the base's business. The
