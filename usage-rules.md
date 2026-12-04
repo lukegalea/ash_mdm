@@ -20,6 +20,21 @@ natively; the package never assumes an actor model.
   the mapping cannot be validated.
 - Mappings are versioned data with a closed operator vocabulary. Never add an
   eval-based operator; unknown operators are validation errors by design.
+- The `digest` operator writes a keyed digest (lowercase hex HMAC-SHA256) of a
+  payload value, never the value: `"args" => %{"normalize" => "email" |
+  "phone" | "none"}` (`AshMdm.Digest`). Email is trimmed and lowercased; phone
+  keeps a leading `+` and drops every other non-digit; none is unchanged. The
+  secret is the host's `{module, function, args}`, passed to
+  `Evaluator.run/3` as `digest_secret:` or set as `config :ash_mdm,
+  :digest_secret`; it is called on every digest and must return at least 32
+  bytes. A missing or short secret fails the rule, never an unkeyed hash, and
+  is checked even for a nil value, so a misconfiguration fails the first run.
+  A nil or blank value writes nothing; an integer is read as its digits. The
+  secret never goes in the mapping:
+  mappings are data, and data must not name a function to call. Rotating the
+  secret changes every digest, so it is a planned re-digest, not a config
+  change. Compute digests outside a mapping (a blocking key, say) with
+  `AshMdm.Digest.hex/3` so the two compare equal.
 - A match rule set has a `scope` (default `""`, the unscoped set) so one golden
   resource can have several active sets, such as one per ingress mapping.
   Activation retires only the active set with the same golden resource (and
@@ -127,13 +142,18 @@ natively; the package never assumes an actor model.
   are planned, so a requirement that is not a gap comes back `:needs_input`
   even if a resolver could produce it. It runs nothing and stores nothing;
   executing a step and recording the attempt are host code.
-- `AshMdm.Tuning.propose/2` turns judged pairs into proposed rule weights.
+- `AshMdm.Tuning.propose/3` turns judged pairs into proposed rule weights.
   Write the result with the rule set's `:create_version` and have a person
   activate it. Never apply a proposal directly: a new content hash means the
   bands must be earned again. When some rules lack labels and others are
   tuned, the weights that were earned are rescaled to keep the tuned rules'
   combined share and a floored rule stays at the floor; a rule set tuned whole
-  is not rescaled.
+  is not rescaled. Pass the rule set's `combine:`: under `independent` it
+  proposes probabilities in (0, 1), each rule's smoothed share of agreed
+  pairs judged a match, and rescales nothing; that share follows the mix of
+  the labelled pairs, so label pairs as the blocker produced them. Conflict
+  factors are never tuned. `:create_version` keeps the predecessor's
+  `combine` unless given one.
 - A match rule may list `"standardize"`, a closed vocabulary in
   `AshMdm.Standardize`, applied after trim and lowercase. `lei` returns nil for
   a value that fails its check, so a bad identifier counts as absent. A rule
@@ -143,12 +163,39 @@ natively; the package never assumes an actor model.
   missing, not agreement, including one a standardizer has emptied.
   `legal_suffix` strips the Italian form only as dotted `S.p.A.`; bare `spa` is
   a word.
+- A rule set's `combine` is `weighted_mean` (the default, `Σ w·c / Σ w`) or
+  `independent` (`1 − Π(1 − w·c)`, each weight the probability that the
+  rule's agreement alone means one entity). Score with the rule set,
+  `AshMdm.Match.score(rule_set, staged, golden)`, or pass `combine:` to
+  `score/4`: a scorer handed only the rules scores an `independent` set as a
+  mean. A host that already owns the table needs a migration: add `combine`
+  (text, not null, default `'weighted_mean'`); `mix ash.codegen` writes it.
+  A set that never chose scores and hashes exactly as before.
+- A `conflict` rule (`"field"`, `"factor"` in (0, 1], no weight) multiplies
+  the score by its factor when both sides state the field and differ; a
+  missing side is no conflict. A fuzzy rule's `"min"` makes a similarity
+  below it contribute 0. An `overlap` rule with neither `measure` nor
+  `threshold` agrees when the two lists share one value.
+- `"unless_agreed"` and `"when_agreed"` list rule names or groups (lists of
+  names, all of which must agree). The rule counts only when none agreed, or
+  when one did; a suppressed rule adds nothing, not even to the mean's
+  denominator. A rule agreed when its comparison reached 1, or a fuzzy rule's
+  `min`. Guards are one level: they may name only unguarded evidence rules.
+  The explanation entry carries `"guard"` (items and the ones that agreed),
+  and `"suppressed"` with `"suppressed_by"` when it was switched off; a
+  conflict entry carries `"factor"` and `"applied"`.
 - `:activate` refuses a rule with an unknown kind, algorithm or standardizer,
-  a non-positive weight, or a duplicate name. A missing value adds
+  a non-positive weight, a duplicate name, an unknown `combine`, a factor or
+  `min` outside (0, 1] or on a kind it does not apply to, a guard naming an
+  unknown, conflict, guarded or its own rule, and under `independent` an
+  evidence rule without a weight in (0, 1]. A missing value adds
   `"missing" => true` to that rule's explanation entry.
 - Every create action on a versioned resource stamps `content_hash` with
   `AshMdm.Changes.SetContentHash`, whose `fields:` option names what the hash
-  covers: `field_rules` on a mapping, `rules` and `survivorship` on a rule set.
+  covers: `field_rules` on a mapping, `rules`, `survivorship` and `combine` on
+  a rule set. `defaults:` leaves a field out while it holds its default, so
+  `combine: "weighted_mean"` hashes as a set that predates it. Guards,
+  factors and `min` are in the rules, so in the hash.
 - To show what changed between two mapping versions, call
   `AshMdm.Mapping.Diff.diff(old, new)`. It compares the target and each field
   rule by the field it writes, and returns plain maps (`aspect`, `kind`,

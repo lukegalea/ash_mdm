@@ -30,9 +30,23 @@ defmodule AshMdm.Mapping.Evaluator do
   rule's output. Composition beyond one operator means a new operator
   (a package change with a validator and tests), which is exactly the
   discipline the closed vocabulary is for.
+
+  **`digest`** writes a keyed digest of a payload value instead of the
+  value (`AshMdm.Digest`), so a staged record can carry an email or a phone
+  number as something matching can compare and nobody can read:
+
+      %{"path" => "Email", "target" => "email_digest", "op" => "digest",
+        "args" => %{"normalize" => "email"}}
+
+  `normalize` is `"email"`, `"phone"` or `"none"`. The secret is the
+  host's `{module, function, args}`, from the run's `:digest_secret` option
+  or else `config :ash_mdm, :digest_secret`. It is never part of the mapping:
+  a mapping is data a person edits, and data must not name a function to
+  call. A missing or short secret fails the rule, even for a nil value; a nil
+  or blank value writes nothing.
   """
 
-  @ops ~w(identity cast trim collapse_whitespace fold_accents case parse_date parse_decimal decode concat coalesce constant regex_extract ref_lookup uuid_v5 unmapped)
+  @ops ~w(identity cast trim collapse_whitespace fold_accents case parse_date parse_decimal decode concat coalesce constant regex_extract ref_lookup uuid_v5 digest unmapped)
 
   def ops, do: @ops
 
@@ -213,6 +227,13 @@ defmodule AshMdm.Mapping.Evaluator do
   end
 
   defp transform("fold_accents", v, _args, _opts), do: {:error, {:not_a_string, v}}
+
+  # The secret is looked up on every call, never compiled in or cached.
+  defp transform("digest", v, args, opts) do
+    secret = Keyword.get(opts, :digest_secret) || Application.get_env(:ash_mdm, :digest_secret)
+
+    AshMdm.Digest.hex(v, args["normalize"], secret)
+  end
 
   defp transform("case", v, %{"mode" => mode}, _opts) when is_binary(v) do
     case mode do

@@ -1,0 +1,2557 @@
+[
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "0.5"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "match_test/default",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.0",
+        "w": "0.5"
+      }
+    },
+    "pair": "different",
+    "rule_set": "match_test/default",
+    "score": "0E-1"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "0.5"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "match_test/default",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.5714285714285714",
+        "w": "0.5"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "match_test/default",
+    "score": "8571428571428571333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.33333333333333337",
+        "w": "0.5"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "match_test/default",
+    "score": "1111111111111111233333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.5882352941176471",
+        "w": "0.5"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "match_test/default",
+    "score": "1960784313725490333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.5",
+        "w": "0.5"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "match_test/default",
+    "score": "1666666666666666666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.6666666666666667",
+        "w": "0.5"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "match_test/default",
+    "score": "8888888888888889E-16"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "match_test/default",
+    "score": "6666666666666666666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.6666666666666667",
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "match_test/default",
+    "score": "2222222222222222333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "1",
+        "w": "3.0"
+      },
+      "b": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "match_test/weighted",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "match_test/weighted",
+    "score": "25E-2"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "1",
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "match_test/weighted",
+    "score": "75E-2"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "1",
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "match_test/weighted",
+    "score": "75E-2"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "1",
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "match_test/weighted",
+    "score": "75E-2"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "a": {
+        "c": "0",
+        "missing": true,
+        "w": "3.0"
+      },
+      "b": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "match_test/weighted",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "match_test/composite",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "both": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "match_test/composite",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "match_test/levenshtein",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0.0",
+        "w": "1.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "match_test/levenshtein",
+    "score": "0E-1"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "match_test/levenshtein",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "match_test/levenshtein",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0.5714285714285714",
+        "w": "1.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "match_test/levenshtein",
+    "score": "5714285714285714E-16"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0.33333333333333337",
+        "w": "1.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "match_test/levenshtein",
+    "score": "33333333333333337E-17"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0.5882352941176471",
+        "w": "1.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "match_test/levenshtein",
+    "score": "5882352941176471E-16"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0.5",
+        "w": "1.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "match_test/levenshtein",
+    "score": "5E-1"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0.6666666666666667",
+        "w": "1.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "match_test/levenshtein",
+    "score": "6666666666666667E-16"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "match_test/levenshtein",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "match_test/levenshtein",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "match_test/levenshtein",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0.6666666666666667",
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "match_test/levenshtein",
+    "score": "6666666666666667E-16"
+  },
+  {
+    "explanation": {
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "match_test/levenshtein",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "match_test/standardized",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.0",
+        "w": "1.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "match_test/standardized",
+    "score": "0E-1"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "match_test/standardized",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "match_test/standardized",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.5714285714285714",
+        "w": "1.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "match_test/standardized",
+    "score": "1904761904761904666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.33333333333333337",
+        "w": "1.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "match_test/standardized",
+    "score": "1111111111111111233333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "match_test/standardized",
+    "score": "6666666666666666666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "match_test/standardized",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.6666666666666667",
+        "w": "1.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "match_test/standardized",
+    "score": "2222222222222222333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "match_test/standardized",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "match_test/standardized",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "match_test/standardized",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "match_test/standardized",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "lei_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "mystery": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "match_test/standardized",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "match_test/overlap",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "match_test/overlap",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "match_test/overlap",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "j": {
+        "c": "1",
+        "detail": {
+          "measure": "jaccard",
+          "shared": 2,
+          "threshold": 0.5,
+          "union": 4,
+          "value": 0.5
+        },
+        "w": "1.0"
+      },
+      "o": {
+        "c": "1",
+        "detail": {
+          "measure": "count",
+          "shared": 2,
+          "threshold": 2,
+          "union": 4,
+          "value": 2
+        },
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "match_test/overlap",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "1",
+        "detail": {
+          "measure": "jaccard",
+          "shared": 2,
+          "threshold": 0.5,
+          "union": 2,
+          "value": 1.0
+        },
+        "w": "1.0"
+      },
+      "o": {
+        "c": "1",
+        "detail": {
+          "measure": "count",
+          "shared": 2,
+          "threshold": 2,
+          "union": 2,
+          "value": 2
+        },
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "match_test/overlap",
+    "score": "6666666666666666666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "detail": {
+          "measure": "jaccard",
+          "shared": 1,
+          "threshold": 0.5,
+          "union": 3,
+          "value": 0.3333333333333333
+        },
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "detail": {
+          "measure": "count",
+          "shared": 1,
+          "threshold": 2,
+          "union": 3,
+          "value": 1
+        },
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "j": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "o": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "match_test/overlap",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "0.5"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "explain_match_test/default",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.0",
+        "w": "0.5"
+      }
+    },
+    "pair": "different",
+    "rule_set": "explain_match_test/default",
+    "score": "0E-1"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "0.5"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "explain_match_test/default",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "explain_match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.8571428571428571",
+        "w": "0.5"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "explain_match_test/default",
+    "score": "9523809523809523666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.6481481481481481",
+        "w": "0.5"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "explain_match_test/default",
+    "score": "2160493827160493666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.8055555555555557",
+        "w": "0.5"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "explain_match_test/default",
+    "score": "2685185185185185666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "1",
+        "w": "0.5"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "explain_match_test/default",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.9444444444444445",
+        "w": "0.5"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "explain_match_test/default",
+    "score": "9814814814814815E-16"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "explain_match_test/default",
+    "score": "6666666666666666666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "explain_match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "explain_match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0.7777777777777777",
+        "w": "0.5"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "explain_match_test/default",
+    "score": "2592592592592592333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "email_exact": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "name_fuzzy": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "explain_match_test/default",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "1",
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "1",
+        "w": "5.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "tuning_test/mixed",
+    "score": "7894736842105263157894736842105263E-34"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0.0",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "w": "5.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "tuning_test/mixed",
+    "score": "0E-1"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "tuning_test/mixed",
+    "score": "1052631578947368421052631578947368E-34"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "1",
+        "w": "5.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "tuning_test/mixed",
+    "score": "5263157894736842105263157894736842E-34"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0.5714285714285714",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "tuning_test/mixed",
+    "score": "1654135338345864631578947368421053E-34"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "1",
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0.33333333333333337",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "tuning_test/mixed",
+    "score": "2456140350877193021052631578947368E-34"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0.5882352941176471",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "tuning_test/mixed",
+    "score": "6191950464396285263157894736842105E-35"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0.5",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "tuning_test/mixed",
+    "score": "5263157894736842105263157894736842E-35"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0.6666666666666667",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "tuning_test/mixed",
+    "score": "1754385964912280736842105263157895E-34"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "1",
+        "w": "5.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "tuning_test/mixed",
+    "score": "6315789473684210526315789473684211E-34"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "tuning_test/mixed",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "tuning_test/mixed",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0.6666666666666667",
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "tuning_test/mixed",
+    "score": "7017543859649123157894736842105263E-35"
+  },
+  {
+    "explanation": {
+      "email": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "kept": {
+        "c": "0",
+        "missing": true,
+        "w": "2.0"
+      },
+      "name": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "strong": {
+        "c": "0",
+        "missing": true,
+        "w": "0.5"
+      },
+      "worthless": {
+        "c": "0",
+        "missing": true,
+        "w": "5.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "tuning_test/mixed",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "standardize_test/rules",
+    "score": "6666666666666666666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0.0",
+        "w": "1.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "standardize_test/rules",
+    "score": "0E-1"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "standardize_test/rules",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "standardize_test/rules",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0.5714285714285714",
+        "w": "1.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "standardize_test/rules",
+    "score": "5238095238095238E-16"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0.33333333333333337",
+        "w": "1.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "standardize_test/rules",
+    "score": "1111111111111111233333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "l": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0.5882352941176471",
+        "w": "1.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "standardize_test/rules",
+    "score": "5294117647058823666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0.5",
+        "w": "1.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "standardize_test/rules",
+    "score": "1666666666666666666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0.6666666666666667",
+        "w": "1.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "standardize_test/rules",
+    "score": "5555555555555555666666666666666667E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "standardize_test/rules",
+    "score": "3333333333333333333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "standardize_test/rules",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "standardize_test/rules",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0.6666666666666667",
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "standardize_test/rules",
+    "score": "2222222222222222333333333333333333E-34"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "l": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "n": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "standardize_test/rules",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "f": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "identical",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "1"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0.0",
+        "w": "1.0"
+      }
+    },
+    "pair": "different",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "0E-1"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "1",
+        "w": "1.0"
+      }
+    },
+    "pair": "one side missing",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "5E-1"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "blank is missing",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0.8571428571428571",
+        "w": "1.0"
+      }
+    },
+    "pair": "graded name",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "92857142857142855E-17"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0.6481481481481481",
+        "w": "1.0"
+      }
+    },
+    "pair": "far name",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "32407407407407405E-17"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0.7071895424836602",
+        "w": "1.0"
+      }
+    },
+    "pair": "standardized names",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "3535947712418301E-16"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0.8333333333333334",
+        "w": "1.0"
+      }
+    },
+    "pair": "invalid lei",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "4166666666666667E-16"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0.9444444444444445",
+        "w": "1.0"
+      }
+    },
+    "pair": "jaro close",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "97222222222222225E-17"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "1",
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings shared",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "5E-1"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings normalised",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings one shared",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "0"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0.7777777777777777",
+        "w": "1.0"
+      }
+    },
+    "pair": "meetings empty",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "38888888888888885E-17"
+  },
+  {
+    "explanation": {
+      "e": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      },
+      "f": {
+        "c": "0",
+        "missing": true,
+        "w": "1.0"
+      }
+    },
+    "pair": "nothing",
+    "rule_set": "match_rule_activation_test/rules",
+    "score": "0"
+  }
+]

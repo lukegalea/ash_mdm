@@ -36,7 +36,8 @@ defmodule AshMdm.Mapping.Validator do
        its path's observed values include a `D/M/YYYY`-style value (1-2
        digit day and month, `/` or `.` separators, 4-digit year, e.g.
        `1/2/2024` or `01.02.2024`); with no observed values for the path
-       the check does not apply.
+       the check does not apply. **Digest normalisation** — a `digest`
+       whose `normalize` is not one of `AshMdm.Digest.normalizations/0`.
     6. **Egress read-only refusal** — a rule marked `read_only` is refused
        when the mapping's direction is `:egress` input (write-back shape).
 
@@ -68,7 +69,8 @@ defmodule AshMdm.Mapping.Validator do
         decode_problems(rules, mapping.observed_schema),
         missing_required_paths(rules, mapping.observed_schema),
         egress_read_only(rules, mapping.direction),
-        ambiguous_date_orders(rules, mapping.observed_schema)
+        ambiguous_date_orders(rules, mapping.observed_schema),
+        digest_problems(rules)
       ]
       |> Enum.concat()
 
@@ -293,6 +295,20 @@ defmodule AshMdm.Mapping.Validator do
         is_list(observed),
         Enum.any?(observed, &(is_binary(&1) and Regex.match?(@slash_date, String.trim(&1)))) do
       %{check: :ambiguous_date_order, path: rule["path"], target: rule["target"]}
+    end
+  end
+
+  # ── 5c. digest normalisation ──────────────────────────────────────────────
+
+  # A digest's normalisation is stated, never defaulted: an email digested
+  # without lowercasing would not match the same address typed in capitals.
+  defp digest_problems(rules) do
+    for rule <- rules,
+        is_map(rule),
+        rule["op"] == "digest",
+        normalize <- [get_in(rule, ["args", "normalize"])],
+        normalize not in AshMdm.Digest.normalizations() do
+      %{check: :bad_digest_normalize, normalize: normalize, target: rule["target"]}
     end
   end
 

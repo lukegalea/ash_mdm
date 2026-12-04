@@ -441,7 +441,7 @@ defmodule AshMdm.Explain do
         plan: plan,
         at: Map.get(candidate, :inserted_at),
         granularity: :value,
-        summary: score_summary(candidate)
+        summary: score_summary(candidate, rule_set)
       )
 
     case rule_set do
@@ -625,13 +625,17 @@ defmodule AshMdm.Explain do
   defp masked?(:masked), do: true
   defp masked?(_value), do: false
 
-  defp score_summary(candidate) do
+  defp score_summary(candidate, rule_set) do
     clip(
-      "score #{number(Map.get(candidate, :score))}; band #{Map.get(candidate, :band) || "none"}; " <>
+      "score #{number(Map.get(candidate, :score))}#{combined_as(rule_set)}; " <>
+        "band #{Map.get(candidate, :band) || "none"}; " <>
         "status #{Map.get(candidate, :status) || "pending"}; " <>
         contributions(Map.get(candidate, :explanation))
     )
   end
+
+  defp combined_as(%{combine: "independent"}), do: " (independent evidence)"
+  defp combined_as(_weighted_mean), do: ""
 
   defp contributions(explanation) when is_map(explanation) and map_size(explanation) > 0 do
     parts =
@@ -644,9 +648,35 @@ defmodule AshMdm.Explain do
 
   defp contributions(_none), do: "rule contributions not recorded"
 
+  # A suppressed rule first: it said something, and its guard silenced it.
+  defp contribution(%{"suppressed" => true} = part),
+    do: "suppressed (#{suppression(part["suppressed_by"], part["guard"])})"
+
+  defp contribution(%{"factor" => f, "applied" => true}), do: "×#{number(f)} conflict"
+  defp contribution(%{"factor" => _, "missing" => true}), do: "missing"
+  defp contribution(%{"factor" => _, "applied" => false}), do: "no conflict"
   defp contribution(%{"missing" => true}), do: "missing"
   defp contribution(%{"c" => c, "w" => w}), do: "#{number(c)} of weight #{number(w)}"
   defp contribution(_part), do: "not recorded"
+
+  defp suppression(by, guard) when is_list(by) and is_map(guard) do
+    Enum.map_join(by, "; ", fn
+      "unless_agreed" = g -> "#{g}: #{items(get_in(guard, [g, "agreed"]))} agreed"
+      "when_agreed" = g -> "#{g}: none of #{items(get_in(guard, [g, "items"]))} agreed"
+      other -> to_string(other)
+    end)
+  end
+
+  defp suppression(_by, _guard), do: "by a guard"
+
+  defp items(items) when is_list(items) do
+    Enum.map_join(items, ", ", fn
+      group when is_list(group) -> Enum.join(group, "+")
+      name -> to_string(name)
+    end)
+  end
+
+  defp items(_none), do: "not recorded"
 
   defp number(%Decimal{} = d),
     do: d |> Decimal.round(3) |> Decimal.normalize() |> Decimal.to_string(:normal)

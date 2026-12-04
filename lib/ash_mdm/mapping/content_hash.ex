@@ -5,7 +5,9 @@
 defmodule AshMdm.Mapping.ContentHash do
   @moduledoc """
   SHA-256 over the canonical JSON of a version's content: a mapping's field
-  rules, or a match rule set's rules and survivorship.
+  rules, or a match rule set's rules, survivorship and, when it is not the
+  default weighted mean, its `combine`. Everything a rule says, its guards,
+  conflict factor and fuzzy `min` included, is in its rules.
 
   Canonical = string keys at every depth, so two values that differ only in
   key order (or in atom vs string keys) hash equal. Structs (a `Decimal`

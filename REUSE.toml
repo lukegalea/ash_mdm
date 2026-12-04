@@ -19,6 +19,7 @@ path = [
   "mix.lock",
   "priv/resource_snapshots/**/*.json",
   "priv/test_repo/migrations/*.exs",
+  "test/support/*.json",
   "usage-rules.md",
 ]
 precedence = "aggregate"
