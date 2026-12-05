@@ -10,6 +10,7 @@ version = 1
 path = [
   ".formatter.exs",
   ".github/**/*.yml",
+  "CHANGELOG.md",
   ".gitignore",
   "README.md",
   "REUSE.toml",

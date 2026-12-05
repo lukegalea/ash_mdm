@@ -172,6 +172,17 @@ natively; the package never assumes an actor model.
   the labelled pairs, so label pairs as the blocker produced them. Conflict
   factors are never tuned. `:create_version` keeps the predecessor's
   `combine` unless given one.
+- `AshMdm.Tuning.Split` keeps a proposal from being scored on its own
+  training data. `split/2` puts each judged pair on the tune or the held-out
+  side by its `:id` alone (SHA-256 of `seed:id`, first 8 bytes mod 100, below
+  `held_out_percent` is held out; defaults: seed `"ash_mdm.tuning.split.v1"`,
+  30 percent), so a pair keeps its side across proposals. Pass only `tune` to
+  `Tuning.propose/3`. Band the held-out pairs under both versions with the
+  host's band table, then `measure/2` them: precision, recall and lift per
+  version, or `:insufficient` with no measures and no lift below
+  `minimum_held_out` (default 10). A nil ratio is no evidence, never zero.
+  Record `describe/1` beside the proposal, and never change a host's seed or
+  share once proposals were recorded under it: that re-splits its history.
 - A match rule may list `"standardize"`, a closed vocabulary in
   `AshMdm.Standardize`, applied after trim and lowercase. `lei` returns nil for
   a value that fails its check, so a bad identifier counts as absent. A rule
