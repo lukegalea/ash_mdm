@@ -9,6 +9,10 @@ defmodule AshMdm.Tuning do
   person activates it, and the new content hash means the bands are earned
   again.
 
+  Learn from the tune side of `AshMdm.Tuning.Split` and measure the proposal
+  on its held-out side, so the weights are never scored on the pairs they
+  were learned from.
+
   Each rule's weight is its Fellegi-Sunter agreement weight, `log2(m / u)`:
 
     * `m`: how often the rule agrees on pairs judged a match;

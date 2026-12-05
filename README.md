@@ -41,6 +41,8 @@ validation, activation), `AshMdm.Validations.ValidSurvivorship` (declared
 survivorship must name real strategies), `AshMdm.Survivorship` (the
 survivorship fold), `AshMdm.Match` (the match scorer), `AshMdm.Tuning`
 (weights, or probabilities under `independent`, proposed from judged pairs),
+`AshMdm.Tuning.Split` (a deterministic tune/held-out split of judged pairs,
+and the held-out-only measure of a proposal),
 `AshMdm.Resolution` (the pure resolver planner),
 `AshMdm.Explain` (a golden value's and a match score's provenance on the
 [`ash_provenance`](https://github.com/lukegalea/ash_provenance) contract:
