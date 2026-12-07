@@ -19,6 +19,9 @@ defmodule AshMdm.Resources do
         use AshMdm.Resources, {:mapping, repo: MyApp.Repo, table: "mdm_mappings"}
       end
 
+  Each macro defines `__ash_mdm_kind__/0` on the resource, returning its kind
+  atom; read it with `AshMdm.Info.kind/1`.
+
   **Resource macros, not concrete modules** — a host's grants, tenancy and
   audit govern the macro-generated actions natively, because the host module
   is the resource and the package only contributes the shape.
@@ -138,6 +141,9 @@ defmodule AshMdm.Resources do
     index_name = :"#{table}_one_active"
 
     quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :mapping
+
       attributes do
         uuid_primary_key :id
 
@@ -331,6 +337,9 @@ defmodule AshMdm.Resources do
     index_name = "#{table}_one_active"
 
     quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :match_rule_set
+
       attributes do
         uuid_primary_key :id
 
@@ -486,6 +495,9 @@ defmodule AshMdm.Resources do
 
   defmacro __using__({:match_candidate, _opts}) do
     quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :match_candidate
+
       attributes do
         uuid_primary_key :id
 
@@ -614,6 +626,9 @@ defmodule AshMdm.Resources do
     index_name = "#{table}_statements_of"
 
     quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :attribute_assertion
+
       attributes do
         uuid_primary_key :id
 
@@ -773,6 +788,9 @@ defmodule AshMdm.Resources do
     index_name = "#{table}_one_active"
 
     quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :completeness_profile
+
       attributes do
         uuid_primary_key :id
 
@@ -909,6 +927,9 @@ defmodule AshMdm.Resources do
     index_name = "#{table}_one_active"
 
     quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :resolver
+
       attributes do
         uuid_primary_key :id
 
@@ -1089,6 +1110,9 @@ defmodule AshMdm.Resources do
       input ++ [:assertion_id, :pending_count, :because, :material, :profile_version, :purpose]
 
     quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :attribute_gap
+
       attributes do
         uuid_primary_key :id
 
