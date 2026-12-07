@@ -13,6 +13,10 @@ natively; the package never assumes an actor model.
   `tenant?: true` on `:mapping` and `:match_rule_set` when the host base
   supplies `organization_id`; it joins the one-active unique index and scopes
   activation's supersedence to the tenant.
+- To ask which macro built a resource, call `AshMdm.Info.kind/1`: it returns
+  the kind atom (`:mapping`, `:attribute_assertion`, ...) or `nil` for a
+  resource not built by a macro, a module that is not a resource, or one that
+  is not compiled. It never raises. Do not keep a separate list of modules.
 - Mapping targets resolve only against the host's allowlist,
   `config :ash_mdm, :allowed_targets, %{"MyApp.Person" => MyApp.Person}`
   (string name → module). It fails closed: with no allowlist configured, or a
