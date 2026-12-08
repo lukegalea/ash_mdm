@@ -27,8 +27,9 @@ natively; the package never assumes an actor model.
   `decode` rule may declare an explicit `default`: a value its table lacks,
   and a value the record does not state (nil, or an absent nested path),
   decodes to it instead of refusing the row; without one the decode refuses,
-  and a shape the path cannot honour (an ambiguous list, a non-list) refuses
-  either way.
+  and a shape the path cannot honour (an ambiguous list, a **non-nil** non-list) refuses
+  either way — a nil list is the value the record does not state, so it takes the default. A
+  JSON `null` default is no fallback: the rule refuses like one with no default.
 - The `digest` operator writes a keyed digest (lowercase hex HMAC-SHA256) of a
   payload value, never the value: `"args" => %{"normalize" => "email" |
   "phone" | "none"}` (`AshMdm.Digest`). The contract is implemented once, by

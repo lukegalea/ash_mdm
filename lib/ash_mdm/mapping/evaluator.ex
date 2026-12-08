@@ -47,8 +47,10 @@ defmodule AshMdm.Mapping.Evaluator do
   call. A missing or short secret fails the rule, even for a nil value; a nil
   or blank value writes nothing.
 
-  **`decode`** maps a source value onto a target value through a table, and
-  is many-to-one: several source values may name one target value.
+  **`decode`** maps a source value onto a target value through a table. The
+  table itself must stay injective — two keys naming one target is refused by
+  the activate gate — so a many-to-one result comes from the `default`: a
+  value the table lacks may decode to a value some key already names.
 
       %{"path" => "Tier", "target" => "tier", "op" => "decode",
         "args" => %{"table" => %{"P" => "premium", "S" => "standard"},
@@ -61,8 +63,9 @@ defmodule AshMdm.Mapping.Evaluator do
   known value instead of refusing the row. A rule with no `default` refuses
   instead: `{:undecodable_value, value}` for a value the table lacks,
   `{:missing_path, path}` for an absent one. Either way a shape the path
-  cannot honour — an ambiguous list, a value that is not a list where one
-  was asked for — is refused and named, for the steward to see.
+  cannot honour — an ambiguous list, a **non-nil** value that is not a list where one was
+  asked for — is refused and named, for the steward to see; a nil list is the value the
+  record does not state, so it takes the declared default like an absent path.
   """
 
   @ops ~w(identity cast trim collapse_whitespace fold_accents case parse_date parse_decimal decode concat coalesce constant regex_extract ref_lookup uuid_v5 digest unmapped)
@@ -407,7 +410,11 @@ defmodule AshMdm.Mapping.Evaluator do
   # The value a decode rule decodes to when the record states nothing or its
   # table lacks the value: the rule's `default`, and the refused reason when
   # it declares none.
-  defp declared_default(%{"default" => default}, _refused), do: {:ok, default}
+  # A JSON `null` default is no fallback (the codebase's convention elsewhere: `||`), so it
+  # refuses like a rule that declares none rather than silently omitting the target.
+  defp declared_default(%{"default" => default}, _refused) when not is_nil(default),
+    do: {:ok, default}
+
   defp declared_default(_no_default, refused), do: refused
 
   # The types a cast rule may name, as a mapping's JSON stores them, with

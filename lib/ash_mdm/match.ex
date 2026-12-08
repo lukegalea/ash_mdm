@@ -247,7 +247,7 @@ defmodule AshMdm.Match do
       ...>   "name" => %{"w" => 1.0, "c" => Decimal.new(0)}
       ...> }
       iex> AshMdm.Match.agreement(explanation)
-      %{"agreed" => false, "agreeing" => ["email"], "disagreeing" => ["name"]}
+      %{"agreed" => false, "agreeing" => ["email"], "disagreeing" => ["name"], "missing" => []}
 
   Returns `%{"agreed" => boolean, "agreeing" => [rule name], "disagreeing" =>
   [rule name]}`, the names sorted. A rule agreed when `agreed?/1` says its
@@ -274,18 +274,29 @@ defmodule AshMdm.Match do
           do: {name, entry}
 
     agreeing = for {name, entry} <- weighed, agreed?(entry), do: name
-    disagreeing = for {name, entry} <- weighed, not agreed?(entry), do: name
+
+    # "No data" is not "disagreed": an entry the pair said nothing about reads in its own
+    # list, so a calibration can tell the two apart, as `score/3`'s moduledoc requires.
+    missing =
+      for {name, entry} <- weighed, Map.get(entry, "missing") == true, do: name
+
+    disagreeing =
+      for {name, entry} <- weighed,
+          not agreed?(entry) and Map.get(entry, "missing") != true,
+          do: name
 
     %{
-      "agreed" => agreeing != [] and disagreeing == [],
+      "agreed" => agreeing != [] and disagreeing == [] and missing == [],
       "agreeing" => Enum.sort(agreeing),
-      "disagreeing" => Enum.sort(disagreeing)
+      "disagreeing" => Enum.sort(disagreeing),
+      "missing" => Enum.sort(missing)
     }
   end
 
   def agreement(nil), do: nothing_agreed()
 
-  defp nothing_agreed, do: %{"agreed" => false, "agreeing" => [], "disagreeing" => []}
+  defp nothing_agreed,
+    do: %{"agreed" => false, "agreeing" => [], "disagreeing" => [], "missing" => []}
 
   defp one?(c) do
     case decimal(c) do

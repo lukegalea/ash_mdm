@@ -302,7 +302,8 @@ defmodule AshMdm.MatchTest do
       assert Match.agreement(all_agreed) == %{
                "agreed" => true,
                "agreeing" => ["email", "name"],
-               "disagreeing" => []
+               "disagreeing" => [],
+               "missing" => []
              }
 
       {_score, mixed} =
@@ -314,18 +315,20 @@ defmodule AshMdm.MatchTest do
       assert Match.agreement(mixed) == %{
                "agreed" => false,
                "agreeing" => ["email"],
-               "disagreeing" => ["name"]
+               "disagreeing" => ["name"],
+               "missing" => []
              }
 
-      # A value missing on either side is weighed and did not agree:
-      # absence is never evidence of a match.
+      # A value missing on either side is weighed, never agrees, and reads in its own list:
+      # "no data" is not "disagreed", so a calibration can tell the two apart.
       {_score, missing} =
         Match.score(rules, %{"name" => "Ann"}, %{"email" => "a@x.io", "name" => "Ann"})
 
       assert Match.agreement(missing) == %{
                "agreed" => false,
                "agreeing" => ["name"],
-               "disagreeing" => ["email"]
+               "disagreeing" => [],
+               "missing" => ["email"]
              }
     end
 
@@ -355,7 +358,8 @@ defmodule AshMdm.MatchTest do
       assert Match.agreement(explanation) == %{
                "agreed" => true,
                "agreeing" => ["email"],
-               "disagreeing" => []
+               "disagreeing" => [],
+               "missing" => []
              }
     end
 
@@ -376,12 +380,13 @@ defmodule AshMdm.MatchTest do
       assert Match.agreement(stored) == %{
                "agreed" => false,
                "agreeing" => ["email"],
-               "disagreeing" => ["name"]
+               "disagreeing" => ["name"],
+               "missing" => []
              }
     end
 
     test "nothing agreed is not an agreement" do
-      empty = %{"agreed" => false, "agreeing" => [], "disagreeing" => []}
+      empty = %{"agreed" => false, "agreeing" => [], "disagreeing" => [], "missing" => []}
 
       assert Match.agreement(nil) == empty
       assert Match.agreement(%{}) == empty

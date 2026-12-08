@@ -217,7 +217,7 @@ defmodule AshMdm.Mapping.Validator do
     # with a `default` decodes whatever its table lacks, so it is total.
     uncovered =
       case {rule["args"], observed} do
-        {%{"default" => _default}, _observed} ->
+        {%{"default" => default}, _observed} when not is_nil(default) ->
           []
 
         {_args, values} when is_list(values) and values != [] ->
