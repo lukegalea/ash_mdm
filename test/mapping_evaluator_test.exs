@@ -91,6 +91,63 @@ defmodule AshMdm.Mapping.EvaluatorTest do
       assert {:error, {:rule, _, {:undecodable_value, "X"}}} = run([rule], %{"tier" => "X"})
     end
 
+    test "decode falls back to the rule's declared default" do
+      rule =
+        rule("tier", "tier", "decode", %{
+          "table" => %{"P" => "premium", "S" => "standard"},
+          "default" => "standard"
+        })
+
+      assert run([rule], %{"tier" => "P"}) == {:ok, %{"tier" => "premium"}}
+      assert run([rule], %{"tier" => "X"}) == {:ok, %{"tier" => "standard"}}
+
+      # A nil value states nothing, and decodes like any value the table
+      # lacks.
+      assert run([rule], %{"tier" => nil}) == {:ok, %{"tier" => "standard"}}
+
+      no_default = rule("tier", "tier", "decode", %{"table" => %{"P" => "premium"}})
+
+      assert {:error, {:rule, _, {:undecodable_value, nil}}} = run([no_default], %{"tier" => nil})
+    end
+
+    test "a decode default covers a nested path the record does not carry" do
+      rule =
+        rule("Contacts[].Tier", "tier", "decode", %{
+          "table" => %{"P" => "premium"},
+          "default" => "standard"
+        })
+
+      assert run([rule], %{"Contacts" => [%{"Tier" => "P"}]}) == {:ok, %{"tier" => "premium"}}
+
+      # nil or absent at any depth of the path decodes to the default.
+      assert run([rule], %{"Contacts" => [%{"Email" => "a@x.io"}]}) ==
+               {:ok, %{"tier" => "standard"}}
+
+      assert run([rule], %{"Contacts" => [%{"Tier" => nil}]}) == {:ok, %{"tier" => "standard"}}
+      assert run([rule], %{"Contacts" => nil}) == {:ok, %{"tier" => "standard"}}
+      assert run([rule], %{}) == {:ok, %{"tier" => "standard"}}
+
+      # A shape the path cannot honour is refused either way: the steward
+      # must see an ambiguous list, not a silently chosen element.
+      two = %{"Contacts" => [%{"Tier" => "P"}, %{"Tier" => "S"}]}
+      assert {:error, {:rule, _, :ambiguous_list}} = run([rule], two)
+
+      no_default = rule("Contacts[].Tier", "tier", "decode", %{"table" => %{"P" => "premium"}})
+
+      assert {:error, {:rule, _, {:missing_path, "Contacts[].Tier"}}} = run([no_default], %{})
+
+      assert {:error, {:rule, _, {:not_a_list, nil}}} = run([no_default], %{"Contacts" => nil})
+    end
+
+    test "cast to ci_string and utc_datetime, the types as the mapping stores them" do
+      email = rule("email", "email", "cast", %{"type" => "ci_string"})
+      seen_at = rule("seen_at", "seen_at", "cast", %{"type" => "utc_datetime"})
+
+      assert run([email, seen_at], %{"email" => "A@X.IO", "seen_at" => "2026-01-05T10:00:00Z"}) ==
+               {:ok,
+                %{"email" => Ash.CiString.new("A@X.IO"), "seen_at" => ~U[2026-01-05 10:00:00Z]}}
+    end
+
     test "coalesce falls through to the first present path" do
       rule = %{
         "path" => "primary_email",

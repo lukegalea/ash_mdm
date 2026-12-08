@@ -46,6 +46,23 @@ defmodule AshMdm.Mapping.Evaluator do
   a mapping is data a person edits, and data must not name a function to
   call. A missing or short secret fails the rule, even for a nil value; a nil
   or blank value writes nothing.
+
+  **`decode`** maps a source value onto a target value through a table, and
+  is many-to-one: several source values may name one target value.
+
+      %{"path" => "Tier", "target" => "tier", "op" => "decode",
+        "args" => %{"table" => %{"P" => "premium", "S" => "standard"},
+                    "default" => "standard"}}
+
+  The table's keys are compared as strings. A rule with an explicit
+  `default` decodes a value its table lacks — and a value the record does
+  not state, nil, or an absent path — to that default, deterministically, so
+  a source that grows a new value between mapping versions degrades to one
+  known value instead of refusing the row. A rule with no `default` refuses
+  instead: `{:undecodable_value, value}` for a value the table lacks,
+  `{:missing_path, path}` for an absent one. Either way a shape the path
+  cannot honour — an ambiguous list, a value that is not a list where one
+  was asked for — is refused and named, for the steward to see.
   """
 
   @ops ~w(identity cast trim collapse_whitespace fold_accents case parse_date parse_decimal decode concat coalesce constant regex_extract ref_lookup uuid_v5 digest unmapped)
@@ -70,7 +87,8 @@ defmodule AshMdm.Mapping.Evaluator do
   defp apply_rule(%{"op" => op} = rule, payload, opts) do
     if op in @ops do
       case op do
-        # coalesce and concat resolve their own paths against the payload.
+        # coalesce, concat and decode resolve their own paths against the
+        # payload.
         "coalesce" ->
           paths = (rule["args"]["paths"] || []) ++ List.wrap(rule["path"])
           first_present(paths, payload, rule)
@@ -91,6 +109,27 @@ defmodule AshMdm.Mapping.Evaluator do
             {:error, {:missing_path, rule["path"]}}
           else
             {:ok, Enum.reject(parts, &is_nil/1) |> Enum.join(rule["args"]["separator"] || " ")}
+          end
+
+        # A decode rule with a `default` decodes a value the record does not
+        # state — nil, or an absent path — exactly like one its table lacks.
+        # A shape the path cannot honour, an ambiguous list or a non-list,
+        # is refused either way: that is data the steward must see.
+        "decode" ->
+          args = rule["args"] || %{}
+
+          case resolve(rule, payload) do
+            {:ok, value} ->
+              transform("decode", value, args, opts)
+
+            {:error, {:missing_path, _path}} = refused ->
+              declared_default(args, refused)
+
+            {:error, {:not_a_list, nil}} = refused ->
+              declared_default(args, refused)
+
+            {:error, _reason} = refused ->
+              refused
           end
 
         "constant" ->
@@ -277,12 +316,21 @@ defmodule AshMdm.Mapping.Evaluator do
     end
   end
 
-  defp transform("decode", v, %{"table" => table}, _opts) when is_map(table) do
-    key = to_string(v)
+  # A decode is many-to-one: several source values may name one target
+  # value. A value the table lacks — including one the record does not
+  # state, nil — decodes to the rule's `default`, so a source that grows a
+  # new value between mapping versions degrades to one known value instead
+  # of refusing the row; a rule that declares no `default` refuses instead.
+  # The keys are compared as strings.
+  defp transform("decode", v, %{"table" => table} = args, _opts) when is_map(table) do
+    key = if is_nil(v), do: nil, else: to_string(v)
 
     case Map.fetch(table, key) do
-      {:ok, decoded} -> {:ok, decoded}
-      :error -> {:error, {:undecodable_value, v}}
+      {:ok, decoded} ->
+        {:ok, decoded}
+
+      :error ->
+        declared_default(args, {:error, {:undecodable_value, v}})
     end
   end
 
@@ -356,19 +404,33 @@ defmodule AshMdm.Mapping.Evaluator do
     end
   end
 
-  defp type_module(t) do
-    case t do
-      "string" -> {:ok, Ash.Type.String}
-      "ci_string" -> {:ok, Ash.Type.CiString}
-      "integer" -> {:ok, Ash.Type.Integer}
-      "decimal" -> {:ok, Ash.Type.Decimal}
-      "boolean" -> {:ok, Ash.Type.Boolean}
-      "date" -> {:ok, Ash.Type.Date}
-      "utc_datetime" -> {:ok, Ash.Type.UTCDateTime}
-      "map" -> {:ok, Ash.Type.Map}
-      _ -> :error
-    end
-  end
+  # The value a decode rule decodes to when the record states nothing or its
+  # table lacks the value: the rule's `default`, and the refused reason when
+  # it declares none.
+  defp declared_default(%{"default" => default}, _refused), do: {:ok, default}
+  defp declared_default(_no_default, refused), do: refused
+
+  # The types a cast rule may name, as a mapping's JSON stores them, with
+  # the Ash type each names. The validator reads the same map, so a rule and
+  # the attribute it casts onto are checked through one vocabulary that
+  # cannot drift. (`Ash.Type.UtcDatetime`, not `UTCDateTime`: the module
+  # keeps Ecto's historical spelling.)
+  @cast_types %{
+    "string" => Ash.Type.String,
+    "ci_string" => Ash.Type.CiString,
+    "integer" => Ash.Type.Integer,
+    "decimal" => Ash.Type.Decimal,
+    "boolean" => Ash.Type.Boolean,
+    "date" => Ash.Type.Date,
+    "utc_datetime" => Ash.Type.UtcDatetime,
+    "map" => Ash.Type.Map
+  }
+
+  @doc "The types a `cast` rule may name, as a mapping's JSON stores them."
+  @spec cast_types() :: %{String.t() => module()}
+  def cast_types, do: @cast_types
+
+  defp type_module(t), do: Map.fetch(@cast_types, t)
 
   defp safe_atom(s) when is_binary(s) do
     String.to_existing_atom(s)

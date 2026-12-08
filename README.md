@@ -28,7 +28,8 @@ use AshMdm.Resources, {:mapping, repo: MyApp.Repo, table: "mdm_mappings", tenant
 
 Supporting modules: `AshMdm.Mapping.Evaluator` (the rule fold),
 `AshMdm.Mapping.Validator` (the activate gate: total accounting with
-egress-aware path/target semantics, decode totality + injectivity, required
+egress-aware path/target semantics, decode totality + injectivity — a
+declared `default` covers what a decode table lacks — required
 paths, cast compatibility), `AshMdm.Mapping.ContentHash` (SHA-256 over the
 canonical JSON of a mapping's rules, or a rule set's rules, survivorship and
 non-default `combine`), `AshMdm.Digest` (the keyed digest behind the `digest`
