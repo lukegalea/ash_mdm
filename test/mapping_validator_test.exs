@@ -183,6 +183,60 @@ defmodule AshMdm.Mapping.ValidatorTest do
            )
   end
 
+  test "a decode with a default is total over the values its table lacks" do
+    mapping = %{
+      direction: :ingress,
+      target_resource: @target,
+      observed_schema: %{"Tier" => %{"values" => ["P", "Q"]}},
+      field_rules: [
+        %{"path" => "Email", "target" => "email", "op" => "identity", "args" => %{}},
+        %{
+          "path" => "Tier",
+          "target" => "tier",
+          "op" => "decode",
+          "args" => %{"table" => %{"P" => "premium"}, "default" => "standard"}
+        },
+        %{"path" => nil, "target" => "name", "op" => "unmapped", "args" => %{}, "because" => "x"},
+        %{
+          "path" => nil,
+          "target" => "joined_on",
+          "op" => "unmapped",
+          "args" => %{},
+          "because" => "x"
+        }
+      ]
+    }
+
+    assert Validator.valid?(mapping)
+  end
+
+  test "a cast may name the target's type as the evaluator documents it" do
+    mapping = %{
+      direction: :ingress,
+      target_resource: @target,
+      observed_schema: %{"Email" => %{}, "Tier" => %{}},
+      field_rules: [
+        %{
+          "path" => "Email",
+          "target" => "email",
+          "op" => "cast",
+          "args" => %{"type" => "ci_string"}
+        },
+        %{"path" => "Tier", "target" => "tier", "op" => "cast", "args" => %{"type" => "string"}},
+        %{"path" => nil, "target" => "name", "op" => "unmapped", "args" => %{}, "because" => "x"},
+        %{
+          "path" => nil,
+          "target" => "joined_on",
+          "op" => "unmapped",
+          "args" => %{},
+          "because" => "x"
+        }
+      ]
+    }
+
+    assert Validator.valid?(mapping)
+  end
+
   test "a required rule whose path the schema never observed is an error" do
     mapping = %{
       direction: :ingress,

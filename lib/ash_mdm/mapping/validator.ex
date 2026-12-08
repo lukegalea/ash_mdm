@@ -28,8 +28,9 @@ defmodule AshMdm.Mapping.Validator do
        whatever their visibility, and a listed name that is not one of its
        attributes is an `:unknown_mapped_attribute` error.
     3. **Decode totality + injectivity** — the value table covers every
-       observed value of its path (`observed_schema`), and no two keys decode
-       to the same target value; a counterexample is reported either way.
+       observed value of its path (`observed_schema`), or the rule declares
+       a `default` that decodes what the table lacks; and no two keys decode
+       to the same target value. A counterexample is reported either way.
     4. **Required paths** — a rule marked `required` must have its path
        present in `observed_schema`, or the mapping cannot be trusted against
        the source it was proposed from.
@@ -212,10 +213,14 @@ defmodule AshMdm.Mapping.Validator do
         }
       end)
 
-    # Totality against observed values, when the schema observed any.
+    # Totality against observed values, when the schema observed any. A rule
+    # with a `default` decodes whatever its table lacks, so it is total.
     uncovered =
-      case observed do
-        values when is_list(values) and values != [] ->
+      case {rule["args"], observed} do
+        {%{"default" => default}, _observed} when not is_nil(default) ->
+          []
+
+        {_args, values} when is_list(values) and values != [] ->
           for v <- values,
               not Map.has_key?(table, to_string(v)) do
             %{check: :decode_not_total, value: v, path: rule["path"], target: rule["target"]}
@@ -273,12 +278,26 @@ defmodule AshMdm.Mapping.Validator do
         attr != nil,
         declared = rule["args"]["type"],
         declared != nil,
-        to_string(declared) != to_string(attr.type) do
+        not cast_type_matches?(declared, attr.type) do
       %{check: :cast_type_mismatch, target: rule["target"], declared: declared, actual: attr.type}
     end
   end
 
   defp cast_mismatches(_rules, _target), do: []
+
+  # A cast names the target attribute's own type. The rule stores it as the
+  # evaluator's documented name (`"ci_string"`); the attribute's type is the
+  # module (`Ash.Type.CiString`). The evaluator's `cast_types/0` is the one
+  # vocabulary, so the two readings cannot drift; the module's own spelling
+  # still matches, as it did before.
+  defp cast_type_matches?(declared, type) when is_binary(declared) do
+    case AshMdm.Mapping.Evaluator.cast_types() do
+      %{^declared => module} -> module == type
+      _not_a_cast_type -> to_string(declared) == to_string(type)
+    end
+  end
+
+  defp cast_type_matches?(declared, type), do: to_string(declared) == to_string(type)
 
   defp find_attr(attrs, target) do
     Enum.find(attrs, fn a ->

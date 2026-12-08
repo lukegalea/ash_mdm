@@ -23,7 +23,13 @@ natively; the package never assumes an actor model.
   `target_resource` outside it, the validator reports `:unknown_target` and
   the mapping cannot be validated.
 - Mappings are versioned data with a closed operator vocabulary. Never add an
-  eval-based operator; unknown operators are validation errors by design.
+  eval-based operator; unknown operators are validation errors by design. A
+  `decode` rule may declare an explicit `default`: a value its table lacks,
+  and a value the record does not state (nil, or an absent nested path),
+  decodes to it instead of refusing the row; without one the decode refuses,
+  and a shape the path cannot honour (an ambiguous list, a **non-nil** non-list) refuses
+  either way — a nil list is the value the record does not state, so it takes the default. A
+  JSON `null` default is no fallback: the rule refuses like one with no default.
 - The `digest` operator writes a keyed digest (lowercase hex HMAC-SHA256) of a
   payload value, never the value: `"args" => %{"normalize" => "email" |
   "phone" | "none"}` (`AshMdm.Digest`). The contract is implemented once, by

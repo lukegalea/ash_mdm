@@ -195,6 +195,138 @@ defmodule AshMdm.Match do
     {score, parts}
   end
 
+  @doc """
+  Whether one entry of `score/3`'s explanation is a rule that agreed: an
+  evidence rule whose comparison reached 1 — or, for a fuzzy rule with a
+  `min`, at least that `min` — with no guard switched off and no conflict.
+
+      iex> AshMdm.Match.agreed?(%{"w" => 1.0, "c" => Decimal.new(1)})
+      true
+
+      iex> AshMdm.Match.agreed?(%{"w" => 1.0, "c" => Decimal.new(0), "missing" => true})
+      false
+
+  A fuzzy rule with a `min` agreed at or above its `min`, below one:
+
+      iex> AshMdm.Match.agreed?(%{
+      ...>   "w" => 1.0, "c" => Decimal.new("0.9"),
+      ...>   "detail" => %{"similarity" => Decimal.new("0.9"), "min" => 0.88}
+      ...> })
+      true
+
+  An explanation stored as JSON on the pair has the comparison as a number
+  or a numeric string; both read the same:
+
+      iex> AshMdm.Match.agreed?(%{"w" => 1.0, "c" => "1"})
+      true
+
+  A rule a guard switched off adds nothing to the score, and a conflict rule
+  is not evidence — neither is agreement, whatever its entry carries:
+
+      iex> AshMdm.Match.agreed?(%{"w" => 1.0, "c" => Decimal.new(1), "suppressed" => true})
+      false
+
+      iex> AshMdm.Match.agreed?(%{"factor" => Decimal.new("0.5"), "applied" => true})
+      false
+
+  Anything else — a nil, an entry of another shape — is not agreement.
+  """
+  @spec agreed?(term()) :: boolean()
+  def agreed?(%{"suppressed" => true}), do: false
+  def agreed?(%{"applied" => _applied}), do: false
+  def agreed?(%{"c" => c, "detail" => %{"min" => min}}), do: at_least?(c, min)
+  def agreed?(%{"c" => c}), do: one?(c)
+  def agreed?(_entry), do: false
+
+  @doc """
+  Reads one pair's explanation (`score/3`'s) as agreement: whether every rule
+  that weighed on the score agreed, and which rules agreed and did not.
+
+      iex> explanation = %{
+      ...>   "email" => %{"w" => 1.0, "c" => Decimal.new(1)},
+      ...>   "name" => %{"w" => 1.0, "c" => Decimal.new(0)}
+      ...> }
+      iex> AshMdm.Match.agreement(explanation)
+      %{"agreed" => false, "agreeing" => ["email"], "disagreeing" => ["name"], "missing" => []}
+
+  Returns `%{"agreed" => boolean, "agreeing" => [rule name], "disagreeing" =>
+  [rule name]}`, the names sorted. A rule agreed when `agreed?/1` says its
+  entry did; a rule that did not is `disagreeing` — a comparison below the
+  mark, and a value missing on either side, absence never being evidence of
+  a match. `"agreed"` is true only when at least one rule agreed and none
+  disagreed: an explanation where nothing agreed is not an agreement.
+
+  A rule a guard switched off (`"suppressed"`) and a conflict rule are in
+  neither list: the first adds nothing to the score, and a conflict is not
+  evidence — its entry's `"applied"` says whether it lowered the score. The
+  explanation may be one stored as JSON on the pair (`agreed?/1`); a nil or
+  empty explanation reads as nothing agreed.
+  """
+  @spec agreement(map() | nil) :: %{
+          required(String.t()) => boolean() | [String.t()]
+        }
+  def agreement(explanation) when is_map(explanation) do
+    weighed =
+      for {name, entry} <- explanation,
+          is_map(entry),
+          not Map.has_key?(entry, "applied"),
+          Map.get(entry, "suppressed") != true,
+          do: {name, entry}
+
+    agreeing = for {name, entry} <- weighed, agreed?(entry), do: name
+
+    # "No data" is not "disagreed": an entry the pair said nothing about reads in its own
+    # list, so a calibration can tell the two apart, as `score/3`'s moduledoc requires.
+    missing =
+      for {name, entry} <- weighed, Map.get(entry, "missing") == true, do: name
+
+    disagreeing =
+      for {name, entry} <- weighed,
+          not agreed?(entry) and Map.get(entry, "missing") != true,
+          do: name
+
+    %{
+      "agreed" => agreeing != [] and disagreeing == [] and missing == [],
+      "agreeing" => Enum.sort(agreeing),
+      "disagreeing" => Enum.sort(disagreeing),
+      "missing" => Enum.sort(missing)
+    }
+  end
+
+  def agreement(nil), do: nothing_agreed()
+
+  defp nothing_agreed,
+    do: %{"agreed" => false, "agreeing" => [], "disagreeing" => [], "missing" => []}
+
+  defp one?(c) do
+    case decimal(c) do
+      %Decimal{} = d -> Decimal.eq?(d, 1)
+      _not_a_number -> false
+    end
+  end
+
+  defp at_least?(c, min) do
+    case {decimal(c), decimal(min)} do
+      {%Decimal{} = c, %Decimal{} = min} -> Decimal.compare(c, min) != :lt
+      _not_numbers -> false
+    end
+  end
+
+  # A comparison is a Decimal as scoring returns it, and a number or numeric
+  # string once the explanation is stored as JSON on the pair.
+  defp decimal(%Decimal{} = d), do: d
+  defp decimal(c) when is_integer(c), do: Decimal.new(c)
+  defp decimal(c) when is_float(c), do: Decimal.from_float(c)
+
+  defp decimal(c) when is_binary(c) do
+    case Decimal.parse(c) do
+      {d, ""} -> d
+      _not_a_number -> nil
+    end
+  end
+
+  defp decimal(_c), do: nil
+
   defp with_tokens(part, rule, staged, golden) do
     if tokens?(rule) do
       tokens =
