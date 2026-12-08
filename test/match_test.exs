@@ -240,4 +240,154 @@ defmodule AshMdm.MatchTest do
                Match.compared([overlap("count", 1)], %{"meetings" => []})
     end
   end
+
+  describe "reading an explanation" do
+    test "agreed? reads a rule's entry both ways" do
+      assert Match.agreed?(%{"w" => 1.0, "c" => Decimal.new(1)})
+      refute Match.agreed?(%{"w" => 1.0, "c" => Decimal.new(0)})
+      refute Match.agreed?(%{"w" => 1.0, "c" => Decimal.new(0), "missing" => true})
+      refute Match.agreed?(nil)
+    end
+
+    test "agreed? reads a comparison stored as JSON" do
+      assert Match.agreed?(%{"w" => 1.0, "c" => 1})
+      assert Match.agreed?(%{"w" => 1.0, "c" => "1"})
+      refute Match.agreed?(%{"w" => 1.0, "c" => "0.8"})
+      refute Match.agreed?(%{"w" => 1.0, "c" => "not a number"})
+    end
+
+    test "a fuzzy rule with a min agreed at or above its min, below one" do
+      rules = [
+        %{
+          "name" => "name",
+          "kind" => "fuzzy",
+          "field" => "name",
+          "algorithm" => "levenshtein",
+          "min" => 0.88
+        }
+      ]
+
+      {_score, entry} =
+        Match.score(rules, %{"name" => "Jonathon"}, %{"name" => "Jonathonn"})
+
+      # 8 of 9 characters: at the min, but not one.
+      refute Decimal.eq?(entry["name"]["c"], Decimal.new(1))
+      assert Match.agreed?(entry["name"])
+
+      {_score, miss} =
+        Match.score(rules, %{"name" => "Jonathon"}, %{"name" => "Xylophone"})
+
+      assert miss["name"]["c"] == Decimal.new(0)
+      refute Match.agreed?(miss["name"])
+    end
+
+    test "a suppressed rule and a conflict are never agreement" do
+      refute Match.agreed?(%{"w" => 1.0, "c" => Decimal.new(1), "suppressed" => true})
+      refute Match.agreed?(%{"factor" => Decimal.new("0.5"), "applied" => true})
+      refute Match.agreed?(%{"factor" => Decimal.new("0.5"), "applied" => false})
+    end
+
+    test "agreement reads a mixed explanation both ways" do
+      rules = [
+        %{"name" => "email", "kind" => "exact", "fields" => ["email"], "weight" => 1.0},
+        %{"name" => "name", "kind" => "exact", "fields" => ["name"], "weight" => 1.0}
+      ]
+
+      {_score, all_agreed} =
+        Match.score(rules, %{"email" => "a@x.io", "name" => "Ann"}, %{
+          "email" => "a@x.io",
+          "name" => "Ann"
+        })
+
+      assert Match.agreement(all_agreed) == %{
+               "agreed" => true,
+               "agreeing" => ["email", "name"],
+               "disagreeing" => []
+             }
+
+      {_score, mixed} =
+        Match.score(rules, %{"email" => "a@x.io", "name" => "Ann"}, %{
+          "email" => "a@x.io",
+          "name" => "Bob"
+        })
+
+      assert Match.agreement(mixed) == %{
+               "agreed" => false,
+               "agreeing" => ["email"],
+               "disagreeing" => ["name"]
+             }
+
+      # A value missing on either side is weighed and did not agree:
+      # absence is never evidence of a match.
+      {_score, missing} =
+        Match.score(rules, %{"name" => "Ann"}, %{"email" => "a@x.io", "name" => "Ann"})
+
+      assert Match.agreement(missing) == %{
+               "agreed" => false,
+               "agreeing" => ["name"],
+               "disagreeing" => ["email"]
+             }
+    end
+
+    test "a guard's switch-off and a conflict that applied are in neither list" do
+      rules = [
+        %{"name" => "email", "kind" => "exact", "fields" => ["email"], "weight" => 1.0},
+        %{
+          "name" => "postal",
+          "kind" => "exact",
+          "fields" => ["postal"],
+          "weight" => 1.0,
+          "unless_agreed" => ["email"]
+        },
+        %{"name" => "state", "kind" => "conflict", "field" => "state", "factor" => 0.5}
+      ]
+
+      {_score, explanation} =
+        Match.score(
+          rules,
+          %{"email" => "a@x.io", "postal" => "V8", "state" => "WA"},
+          %{"email" => "a@x.io", "postal" => "V9", "state" => "BC"}
+        )
+
+      assert explanation["postal"]["suppressed"] == true
+      assert explanation["state"]["applied"] == true
+
+      assert Match.agreement(explanation) == %{
+               "agreed" => true,
+               "agreeing" => ["email"],
+               "disagreeing" => []
+             }
+    end
+
+    test "agreement reads an explanation stored as JSON on the pair" do
+      rules = [
+        %{"name" => "email", "kind" => "exact", "fields" => ["email"], "weight" => 1.0},
+        %{"name" => "name", "kind" => "exact", "fields" => ["name"], "weight" => 1.0}
+      ]
+
+      {_score, explanation} =
+        Match.score(rules, %{"email" => "a@x.io", "name" => "Ann"}, %{
+          "email" => "a@x.io",
+          "name" => "Bob"
+        })
+
+      stored = explanation |> Jason.encode!() |> Jason.decode!()
+
+      assert Match.agreement(stored) == %{
+               "agreed" => false,
+               "agreeing" => ["email"],
+               "disagreeing" => ["name"]
+             }
+    end
+
+    test "nothing agreed is not an agreement" do
+      empty = %{"agreed" => false, "agreeing" => [], "disagreeing" => []}
+
+      assert Match.agreement(nil) == empty
+      assert Match.agreement(%{}) == empty
+
+      assert Match.agreement(%{"state" => %{"factor" => Decimal.new("0.5"), "applied" => true}}) ==
+               empty
+    end
+  end
 end
