@@ -18,10 +18,12 @@ defmodule AshMdm.Calculations.MatchText do
       calculate :changes_text, :string,
         {AshMdm.Calculations.MatchText, of: :changes, rule_set: MyApp.Mdm.MatchRuleSet}
 
+      calculate :evidence_text, :string, {AshMdm.Calculations.MatchText, of: :evidence}
+
   Options:
 
-    * `:of`: `:rules`, `:pair` or `:changes`.
-    * `:rule_set`: the host's `:match_rule_set`, for the last two. A pair is
+    * `:of`: `:rules`, `:pair`, `:changes` or `:evidence`.
+    * `:rule_set`: the host's `:match_rule_set`, for `:pair` and `:changes`. A pair is
       described by the set its `rule_set_hash` names, and where it names none
       by the active set of its golden resource. Rule sets are read without
       authorization: what they say about a record a person may read is how it
@@ -39,15 +41,21 @@ defmodule AshMdm.Calculations.MatchText do
   @loads %{
     rules: [:rules, :combine],
     pair: [:explanation, :rule_set_hash, :golden_resource],
-    changes: [:base_rule_set_id, :rule_set_id]
+    changes: [:base_rule_set_id, :rule_set_id],
+    evidence: [:replay]
   }
 
   @impl true
   def init(opts) do
     cond do
-      opts[:of] not in Map.keys(@loads) -> {:error, "of: must be :rules, :pair or :changes"}
-      opts[:of] != :rules and is_nil(opts[:rule_set]) -> {:error, "rule_set: is required"}
-      true -> {:ok, opts}
+      opts[:of] not in Map.keys(@loads) ->
+        {:error, "of: must be :rules, :pair, :changes or :evidence"}
+
+      opts[:of] in [:pair, :changes] and is_nil(opts[:rule_set]) ->
+        {:error, "rule_set: is required"}
+
+      true ->
+        {:ok, opts}
     end
   end
 
@@ -62,6 +70,9 @@ defmodule AshMdm.Calculations.MatchText do
 
   defp describe(:rules, records, _rule_set, _tenant, words),
     do: Enum.map(records, &(&1 |> Describe.rules(words) |> Describe.text()))
+
+  defp describe(:evidence, records, _rule_set, _tenant, words),
+    do: Enum.map(records, &(&1 |> Describe.proposal(words) |> Describe.text()))
 
   defp describe(:changes, records, rule_set, tenant, words) do
     ids = Enum.flat_map(records, &[&1.base_rule_set_id, &1.rule_set_id])

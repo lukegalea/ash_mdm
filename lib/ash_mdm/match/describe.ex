@@ -7,7 +7,7 @@ defmodule AshMdm.Match.Describe do
   Match rules in plain sentences, for the person who has to approve them.
 
   Every sentence is computed from the rules, never written by a model, so what
-  a person reads is what will run. Four readings:
+  a person reads is what will run. Five readings:
 
     * `rules/2`: what each rule counts for;
     * `consequences/3`: what the rules add up to: which agreements are enough,
@@ -15,7 +15,8 @@ defmodule AshMdm.Match.Describe do
       every pattern of agreement with `AshMdm.Match.score/3` and banding it,
       because weights alone do not show them;
     * `changes/3`: what one rule set does differently from another;
-    * `pair/3`: why one pair scored what it did.
+    * `pair/3`: why one pair scored what it did;
+    * `proposal/2`: what a proposed rule set was learned from and tested on.
 
   Each returns a list of sentences; `text/1` joins them.
 
@@ -91,6 +92,19 @@ defmodule AshMdm.Match.Describe do
     switched_off: "Not counted, because of other evidence: %{items}.",
     lowered_item: "%{evidence} (to %{factor})",
     nothing: "No rule found anything to compare.",
+    # What a proposal rests on.
+    learned: "Learned from pairs people decided: %{count}.",
+    tested: "Tested on decided pairs it did not learn from: %{count}.",
+    decide_before:
+      "Today's rules decide %{agree} of those as people did, decide %{disagree} against them and leave %{review} to a person.",
+    decide_after:
+      "The proposed rules decide %{agree} as people did, decide %{disagree} against them and leave %{review} to a person.",
+    untested:
+      "Too few decided pairs to test it on (%{count}, and %{minimum} are needed), so no improvement is claimed.",
+    moves: "Decided pairs that move toward a match: %{toward}. Away from one: %{away}.",
+    moves_none: "No decided pair moves.",
+    undoes: "Decisions people made that it would undo: %{count}.",
+    undoes_none: "It would undo no decision people made.",
     # Joining words.
     and_last: "%{items} and %{last}",
     or_last: "%{items} or %{last}",
@@ -208,12 +222,15 @@ defmodule AshMdm.Match.Describe do
       for {phrase, %{"factor" => factor}} <- Map.get(entries, :lowered, []),
           do: say(:lowered_item, [evidence: phrase, factor: percent(factor)], opts)
 
+    # Two rules may look for the same thing, one of them under a guard.
+    agreed = names(entries, :agreed)
+
     [
-      listed(:agreed, names(entries, :agreed), opts),
+      listed(:agreed, agreed, opts),
       listed(:lowered, lowered, opts),
       listed(:disagreed, names(entries, :disagreed), opts),
       listed(:missing, names(entries, :missing), opts),
-      listed(:switched_off, names(entries, :switched_off), opts)
+      listed(:switched_off, names(entries, :switched_off) -- agreed, opts)
     ]
     |> Enum.reject(&is_nil/1)
     |> case do
@@ -223,6 +240,44 @@ defmodule AshMdm.Match.Describe do
   end
 
   def pair(_rules, _none, opts), do: [say(:nothing, [], opts)]
+
+  @doc """
+  What a proposed rule set was learned from, how it does on the decided pairs
+  it did not learn from beside the rules in force, and what it would change,
+  from a proposal's stored `replay` (`AshMdm.Learning.propose/3`). Where too few pairs were held
+  out it says so, and gives no measure.
+  """
+  @spec proposal(%{:replay => map(), optional(atom()) => term()}, keyword()) :: [String.t()]
+  def proposal(proposal, opts \\ [])
+
+  def proposal(%{replay: %{"split" => split, "held_out" => held_out} = replay}, opts) do
+    [say(:learned, [count: to_string(split["tune"])], opts)] ++
+      tested(held_out, opts) ++ [moves(replay, opts), undoes(replay["flips"], opts)]
+  end
+
+  defp tested(%{"evidence" => "sufficient"} = held_out, opts) do
+    [
+      say(:tested, [count: to_string(held_out["replayed"])], opts),
+      say(:decide_before, decisions(held_out["before"]), opts),
+      say(:decide_after, decisions(held_out["after"]), opts)
+    ]
+  end
+
+  defp tested(held_out, opts) do
+    counts = [count: to_string(held_out["replayed"]), minimum: to_string(held_out["minimum"])]
+    [say(:untested, counts, opts)]
+  end
+
+  defp decisions(stats),
+    do: for(key <- ~w(agree disagree review)a, do: {key, to_string(stats[to_string(key)])})
+
+  defp moves(%{"changed" => 0}, opts), do: say(:moves_none, [], opts)
+
+  defp moves(%{"toward_admit" => toward, "toward_omit" => away}, opts),
+    do: say(:moves, [toward: to_string(toward), away: to_string(away)], opts)
+
+  defp undoes(0, opts), do: say(:undoes_none, [], opts)
+  defp undoes(flips, opts), do: say(:undoes, [count: to_string(flips)], opts)
 
   # --- one pair ---------------------------------------------------------------------
 
@@ -236,7 +291,8 @@ defmodule AshMdm.Match.Describe do
   defp finding(%{"missing" => true}), do: :missing
   defp finding(entry), do: if(Match.agreed?(entry), do: :agreed, else: :disagreed)
 
-  defp names(entries, finding), do: entries |> Map.get(finding, []) |> Enum.map(&elem(&1, 0))
+  defp names(entries, finding),
+    do: entries |> Map.get(finding, []) |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
 
   defp listed(_key, [], _opts), do: nil
   defp listed(key, items, opts), do: say(key, [items: Enum.join(items, ", ")], opts)

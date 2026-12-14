@@ -218,4 +218,78 @@ defmodule AshMdm.MatchDescribeTest do
              "Les preuves s'additionnent."
            ]
   end
+
+  test "two rules that look for the same thing are said once" do
+    rules = [
+      %{"name" => "address", "kind" => "exact", "fields" => ["address"], "weight" => 0.3},
+      %{"name" => "name", "kind" => "exact", "fields" => ["name"], "weight" => 0.5},
+      %{
+        "name" => "address_named",
+        "kind" => "exact",
+        "fields" => ["address"],
+        "weight" => 0.5,
+        "when_agreed" => ["name"]
+      }
+    ]
+
+    set = %{rules: rules, combine: "independent"}
+
+    {_score, both} =
+      Match.score(set, %{"address" => "a", "name" => "n"}, %{"address" => "a", "name" => "n"})
+
+    {_score, one} =
+      Match.score(set, %{"address" => "a", "name" => "n"}, %{"address" => "a", "name" => "m"})
+
+    assert Describe.pair(set, both) == ["Agreed: the same address, the same name."]
+
+    assert Describe.pair(set, one) == [
+             "Agreed: the same address.",
+             "Did not agree: the same name."
+           ]
+  end
+
+  describe "what a proposal rests on" do
+    @stats %{"agree" => 6, "disagree" => 1, "review" => 3}
+    @replay %{
+      "split" => %{"tune" => 25},
+      "held_out" => %{
+        "evidence" => "sufficient",
+        "replayed" => 10,
+        "minimum" => 10,
+        "before" => @stats,
+        "after" => %{"agree" => 9, "disagree" => 0, "review" => 1}
+      },
+      "changed" => 5,
+      "toward_admit" => 2,
+      "toward_omit" => 3,
+      "flips" => 0
+    }
+
+    test "both versions on the pairs it did not learn from, and what it changes" do
+      assert Describe.proposal(%{replay: @replay}) == [
+               "Learned from pairs people decided: 25.",
+               "Tested on decided pairs it did not learn from: 10.",
+               "Today's rules decide 6 of those as people did, decide 1 against them and leave 3 to a person.",
+               "The proposed rules decide 9 as people did, decide 0 against them and leave 1 to a person.",
+               "Decided pairs that move toward a match: 2. Away from one: 3.",
+               "It would undo no decision people made."
+             ]
+    end
+
+    test "too few held-out pairs claim nothing" do
+      replay =
+        Map.merge(@replay, %{
+          "held_out" => %{"evidence" => "insufficient", "replayed" => 4, "minimum" => 10},
+          "changed" => 0,
+          "flips" => 1
+        })
+
+      assert Describe.proposal(%{replay: replay}) == [
+               "Learned from pairs people decided: 25.",
+               "Too few decided pairs to test it on (4, and 10 are needed), so no improvement is claimed.",
+               "No decided pair moves.",
+               "Decisions people made that it would undo: 1."
+             ]
+    end
+  end
 end

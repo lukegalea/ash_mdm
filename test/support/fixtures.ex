@@ -307,6 +307,8 @@ defmodule AshMdm.Fixtures.MatchRuleProposal do
               :string,
               {AshMdm.Calculations.MatchText,
                of: :changes, rule_set: AshMdm.Fixtures.MatchRuleSet}
+
+    calculate :evidence_text, :string, {AshMdm.Calculations.MatchText, of: :evidence}
   end
 end
 

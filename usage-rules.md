@@ -208,8 +208,8 @@ natively; the package never assumes an actor model.
   it out and count it.
 - Show people rules in the words of `AshMdm.Match.Describe`, or the
   `AshMdm.Calculations.MatchText` calculation: `rules/2`, `consequences/3`
-  (what the weights add up to under the host's bands), `changes/3` and
-  `pair/3`. It is computed from the rule, so what a person approves is what
+  (what the weights add up to under the host's bands), `changes/3`, `pair/3`
+  and `proposal/2` (what a proposal was learned from and tested on). It is computed from the rule, so what a person approves is what
   runs. Do not have a model write it. Give `labels:` for field names such as
   `email_digest`, and `translate:` for another language.
 - `AshMdm.Learning.propose/3` proposes a better rule set from judged pairs, and
