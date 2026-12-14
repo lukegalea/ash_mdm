@@ -12,7 +12,8 @@
   explanation, rule set hash and how every field compared, for a candidate to
   store. Outcomes only, never a value.
 - `AshMdm.Match.Describe`: a rule set, what it adds up to, the change between
-  two and one pair's score, in plain translatable sentences; and
+  two, one pair's score and the evidence behind a proposal (`proposal/2`), in
+  plain translatable sentences; and
   `AshMdm.Calculations.MatchText`, the same as a string calculation.
 - `AshMdm.Learning`: proposes a better rule set from judged pairs, choosing by
   cross validation and measuring once on held-out pairs; with

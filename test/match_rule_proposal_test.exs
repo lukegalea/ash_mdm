@@ -97,6 +97,9 @@ defmodule AshMdm.MatchRuleProposalTest do
 
     assert Ash.load!(proposal, :changes_text).changes_text =~ ~r/^New: .*phone/m
 
+    assert Ash.load!(proposal, :evidence_text).evidence_text =~
+             ~r/^Learned from pairs people decided: \d+\.\nTested on /
+
     proposal |> Ash.Changeset.for_update(:activate, %{}) |> Ash.update!()
     assert Ash.reload!(active).status == :retired
     assert Ash.reload!(draft).status == :active
