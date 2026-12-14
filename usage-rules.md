@@ -220,8 +220,9 @@ natively; the package never assumes an actor model.
   `automatic: true` as the host's machinery, and treat
   `AshMdm.Errors.NothingToPropose.nothing_to_propose?/1` as success.
 - After a rule set is activated, waiting pairs still carry the old score. Score
-  them again with `rescore/3` and the candidate's `:rescore`, which refuses a
-  decided pair.
+  them again and store it through the candidate's `:rescore`, which refuses a
+  decided pair: with `rescore/3` from what was recorded, or with `judge/4` when
+  the host still holds both records, writing its `comparisons` too.
 - A merge somebody undid is a `:non_match` with `measure?: false`: it teaches,
   and it stays out of the held-out measure because nobody picked it at random.
 - Inventing rules (`:induce`) needs the optional `ash_induction` dependency.
