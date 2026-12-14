@@ -117,11 +117,35 @@ defmodule AshMdm.Resources do
   `:one_golden_pair`, canonical order `golden_id < other_golden_id`, both in
   `golden_resource`). Exactly one of `staged_record_id` and `other_golden_id`
   is set. With `score`, `explanation`, a host-resolved `band` and a `status`.
+  `comparisons` and `rule_set_hash` are what `AshMdm.Match.judge/4` returns
+  beside them: store them when the pair is scored, because a rule learned
+  later can only be tried on pairs that kept them. `:rescore` is how a waiting
+  pair takes the score of a newly active rule set (`AshMdm.Match.rescore/3`);
+  it refuses a pair that has been decided.
   The machine `:update` may set `:band` and the machine statuses but refuses
   `:confirmed`/`:rejected`, which are a person's acts on host-defined gated
   actions; `:record_verdict_ref` stamps `human_verdict_ref` afterwards.
   Takes no options and emits no `postgres` block: the host supplies the
   data layer config.
+
+  ## `:match_rule_proposal`
+
+  One row per proposed successor of an active rule set, learned from the pairs
+  people judged (`AshMdm.Learning`). `:propose` learns, writes the rules as a
+  draft `:match_rule_set` version and stores what the replay found. Nothing
+  changes until a person runs `:activate`, which activates that draft as the
+  same actor; `:reject` declines it, and what was declined is not proposed
+  again. Options:
+
+    * `:repo`, `:table` — required; the macro owns the `postgres` block.
+    * `:tenant?` — as `:match_rule_set` takes it.
+    * `:rule_set` — required: the host's `:match_rule_set` resource.
+    * `:source` — required: the host's `AshMdm.Learning.Source`, which reads
+      its verdicts and its band table.
+
+  The macro ships no policies. **The host must gate `:activate` and `:reject`
+  to a person**, as it gates `:activate` on its rule sets: that gate is the
+  only thing between a learned rule and a live one.
   """
 
   defmacro __using__(which)
@@ -532,6 +556,17 @@ defmodule AshMdm.Resources do
           public? true
         end
 
+        attribute :comparisons, :map do
+          public? true
+
+          description "How every field compared when the pair was scored (AshMdm.Match.Comparisons): outcomes, never a value."
+        end
+
+        attribute :rule_set_hash, :string do
+          public? true
+          description "The content_hash of the rule set that scored the pair."
+        end
+
         attribute :band, :atom do
           public? true
           constraints one_of: [:admit, :review, :omit]
@@ -567,14 +602,31 @@ defmodule AshMdm.Resources do
         end
 
         create :create do
-          accept [:staged_record_id, :golden_resource, :golden_id, :score, :explanation]
+          accept [
+            :staged_record_id,
+            :golden_resource,
+            :golden_id,
+            :score,
+            :explanation,
+            :comparisons,
+            :rule_set_hash
+          ]
 
           validate AshMdm.Validations.ExactlyOnePairing
         end
 
         create :create_golden_pair do
           description "A candidate pairing two golden records. Stored in canonical order, so (a, b) and (b, a) are one candidate."
-          accept [:golden_resource, :golden_id, :other_golden_id, :score, :explanation]
+
+          accept [
+            :golden_resource,
+            :golden_id,
+            :other_golden_id,
+            :score,
+            :explanation,
+            :comparisons,
+            :rule_set_hash
+          ]
 
           validate present(:golden_id)
           validate present(:other_golden_id)
@@ -593,9 +645,201 @@ defmodule AshMdm.Resources do
           validate attribute_does_not_equal(:status, :rejected), where: [changing(:status)]
         end
 
+        update :rescore do
+          description "Scores a waiting pair under the rules now in force. A decided pair keeps the score it was decided on."
+          accept [:score, :explanation, :rule_set_hash, :band]
+          validate attribute_equals(:status, :pending)
+        end
+
         update :record_verdict_ref do
           description "Stamps the verdict/judgment pointers after a gated decision committed."
           accept [:human_verdict_ref]
+        end
+      end
+    end
+  end
+
+  defmacro __using__({:match_rule_proposal, opts}) do
+    opts = Keyword.validate!(opts, [:repo, :table, :rule_set, :source, tenant?: false])
+    repo = Keyword.fetch!(opts, :repo)
+    table = Keyword.fetch!(opts, :table)
+    rule_set = Keyword.fetch!(opts, :rule_set)
+    source = Keyword.fetch!(opts, :source)
+
+    index_cols =
+      if Keyword.fetch!(opts, :tenant?),
+        do: [:organization_id, :base_rule_set_id, :status],
+        else: [:base_rule_set_id, :status]
+
+    quote location: :keep do
+      @doc false
+      def __ash_mdm_kind__, do: :match_rule_proposal
+
+      attributes do
+        uuid_primary_key :id
+
+        attribute :status, :atom do
+          allow_nil? false
+          public? true
+          default :proposed
+          constraints one_of: [:proposed, :activated, :rejected]
+        end
+
+        attribute :golden_resource, :string do
+          allow_nil? false
+          public? true
+          constraints max_length: 256
+          description "The rule set's golden resource key."
+        end
+
+        attribute :scope, :string do
+          allow_nil? false
+          public? true
+          default ""
+          constraints max_length: 256, allow_empty?: true, trim?: false
+          description "The rule set's scope."
+        end
+
+        attribute :base_rule_set_id, :uuid do
+          allow_nil? false
+          public? true
+          description "The active rule set the proposal was learned from and replayed against."
+        end
+
+        attribute :rule_set_id, :uuid do
+          allow_nil? false
+          public? true
+          description "The draft successor holding the proposed rules."
+        end
+
+        attribute :band_table_id, :uuid do
+          public? true
+          description "The host's band table the replay banded through, as its source named it."
+        end
+
+        attribute :proposer, :string do
+          allow_nil? false
+          public? true
+          description "What learned the rules, and its version."
+        end
+
+        attribute :automatic, :boolean do
+          allow_nil? false
+          public? true
+          default false
+          description "Filed by the host's schedule rather than asked for by a person."
+        end
+
+        attribute :strategy, :string do
+          public? true
+          description "How the rules were learned: one of AshMdm.Learning.strategies/0."
+        end
+
+        attribute :change_key, :string do
+          public? true
+
+          description "What the proposal changes, whatever its exact weights (AshMdm.Learning.change_key/2). A declined key is not proposed again."
+        end
+
+        attribute :verdicts_digest, :string do
+          allow_nil? false
+          public? true
+          description "SHA-256 over the sorted ids of the pairs the proposal learned from."
+        end
+
+        attribute :tuning, {:array, :map} do
+          allow_nil? false
+          public? true
+          default []
+          description "AshMdm.Tuning's report: per rule, its weights before and after."
+        end
+
+        attribute :replay, :map do
+          allow_nil? false
+          public? true
+
+          description "What the replay counted (AshMdm.Learning.Replay), the split, and what was tried."
+        end
+
+        attribute :held_out_n, :integer do
+          allow_nil? false
+          public? true
+          default 0
+          constraints min: 0
+          description "How many held-out pairs both versions were measured on."
+        end
+
+        attribute :held_out_evidence, :atom do
+          allow_nil? false
+          public? true
+          default :insufficient
+          constraints one_of: [:sufficient, :insufficient]
+
+          description "Whether the held-out pairs reach the minimum; insufficient means no lift is reported."
+        end
+
+        attribute :changed_pairs, {:array, :map} do
+          allow_nil? false
+          public? true
+          default []
+          description "Each replayed pair whose band would move: ids, verdict, bands and scores."
+        end
+
+        attribute :flips, :integer do
+          allow_nil? false
+          public? true
+          default 0
+          description "Changed pairs that would land against the person's verdict."
+        end
+
+        create_timestamp :inserted_at
+        update_timestamp :updated_at
+      end
+
+      actions do
+        read :read do
+          primary? true
+        end
+
+        create :propose do
+          description "Learns better match rules from the judged pairs and proposes them. Changes no matching."
+          accept [:golden_resource, :scope, :automatic]
+
+          change {AshMdm.Changes.ProposeMatchRules,
+                  rule_set: unquote(rule_set), source: unquote(source)}
+        end
+
+        update :activate do
+          description "A person adopts the proposal: its rule set becomes the active version."
+          accept []
+          require_atomic? false
+
+          validate attribute_equals(:status, :proposed) do
+            message "only a proposed rule change can be activated"
+          end
+
+          change {AshMdm.Changes.ActivateProposedRules, rule_set: unquote(rule_set)}
+          change set_attribute(:status, :activated)
+        end
+
+        update :reject do
+          description "A person declines the proposal: the active rules stay as they are."
+          accept []
+
+          validate attribute_equals(:status, :proposed) do
+            message "only a proposed rule change can be rejected"
+          end
+
+          change set_attribute(:status, :rejected)
+        end
+      end
+
+      postgres do
+        repo(unquote(repo))
+        table unquote(table)
+
+        custom_indexes do
+          index(unquote(index_cols), name: unquote("#{table}_base_status_index"))
         end
       end
     end

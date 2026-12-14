@@ -16,6 +16,7 @@ defmodule AshMdm.InfoKindTest do
     mapping: Fixtures.Mapping,
     match_rule_set: Fixtures.MatchRuleSet,
     match_candidate: Fixtures.MatchCandidate,
+    match_rule_proposal: Fixtures.MatchRuleProposal,
     attribute_assertion: Fixtures.AttributeAssertion,
     completeness_profile: Fixtures.CompletenessProfile,
     resolver: Fixtures.Resolver,
