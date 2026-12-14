@@ -21,6 +21,7 @@ use AshMdm.Resources, {:mapping, repo: MyApp.Repo, table: "mdm_mappings", tenant
 | Mappings | `{:mapping, …}` | Versioned schema mappings (ingress + egress); draft → validate → activate; activation supersedes and nothing is overwritten |
 | Match rule sets | `{:match_rule_set, …}` | Deterministic matching as data — exact, fuzzy, overlap and conflict rules, guards on what else agreed, a weighted mean or independent evidence (`combine`), survivorship declared per attribute, unknown strategies refused at activation |
 | Match candidates | `{:match_candidate, …}` | (staged, golden) or (golden, golden) pairs, one canonical row per pair, with score and per-rule explanation, banded `admit/review/omit` by the host's own band table |
+| Match rule proposals | `{:match_rule_proposal, …}` | Better match rules learned from the pairs people judged, replayed over those pairs and measured on ones they were not learned from. A person activates or declines each one |
 | Completeness profiles | `{:completeness_profile, …}` | Versioned, per purpose: what each attribute of a golden needs and why, with total accounting at activation |
 | Resolvers | `{:resolver, …}` | Versioned declarations of how an attribute can be produced: a closed kind (`human`, `inference`, `judgment`, `evidence`, `enrichment`), what it produces and requires, a cost rank, and a reference the host runs. `AshMdm.Resolution.plan/3` turns gaps into planned, needs-input or no-route, and runs nothing |
 | Attribute gaps | `{:attribute_gap, …}` | A rebuildable row per golden and requirement holding inputs only; `gap_kind` says at read time whether it is missing, expired, stale or from an origin the purpose doesn't accept |
@@ -40,7 +41,10 @@ and field rule, as plain change maps a host can render or store),
 `AshMdm.Changes` (content hash, version chain, run
 validation, activation), `AshMdm.Validations.ValidSurvivorship` (declared
 survivorship must name real strategies), `AshMdm.Survivorship` (the
-survivorship fold), `AshMdm.Match` (the match scorer), `AshMdm.Tuning`
+survivorship fold), `AshMdm.Match` (the match scorer, live and
+replayed), `AshMdm.Match.Describe` (match rules in plain sentences),
+`AshMdm.Match.Comparisons` (how every field compared, kept for rules not yet
+written), `AshMdm.Learning` (which proposes better rules), `AshMdm.Tuning`
 (weights, or probabilities under `independent`, proposed from judged pairs),
 `AshMdm.Tuning.Split` (a deterministic tune/held-out split of judged pairs,
 and the held-out-only measure of a proposal),
@@ -50,6 +54,35 @@ and the held-out-only measure of a proposal),
 PROV-DM steps and typed gaps, with compared values named only by keyed
 digests), `AshMdm.OriginRef` (the `origin_ref` keys every host reads the same
 way).
+
+## Rules that learn from people
+
+```text
+pair scored ──▶ a person decides ──▶ AshMdm.Learning ──▶ proposal ──▶ a person activates
+     ▲            (verdicts)         (nightly, say)     (in English)          │
+     └───────────────── new pairs, and waiting ones re-scored ◀───────────────┘
+```
+
+The learner re-weighs rules, drops ones whose agreement means nothing, and
+searches for evidence, conflicts and guards nobody wrote. It files a proposal
+only when the change does better on pairs it did not learn from by moving the
+*right* pairs, then measures it once on pairs set aside from the start. A
+proposal reads like this:
+
+```text
+New: A different region cuts the score to 40% of what it was.
+New: The same region is 97.9% evidence on its own.
+New: A different name cuts the score to 60% of what it was. Only when there is also the same email.
+```
+
+**No learned rule activates itself.** The sentences are computed from the rules
+(`AshMdm.Match.Describe`), so what a person approves is what runs.
+
+Two limits. People only judge pairs that were shown to them, so a proposal
+knows nothing about pairs the rules already merge or leave out: audit a random
+sample of those. And inventing rules needs the optional `ash_induction`
+dependency, **which has its own licence and is not MIT**; without it the
+learner re-weighs and drops.
 
 ## The no-deploy guarantee
 

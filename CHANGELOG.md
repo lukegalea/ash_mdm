@@ -4,6 +4,28 @@
 
 ### Added
 
+- `AshMdm.Match.rescore/3`: the score of an already judged pair under other
+  rules, from its stored explanation and comparisons. It is exactly what
+  `score/3` gives for the same rules, with `combine`, conflicts, guards and
+  `min`, and refuses to guess: `{:error, {:not_replayable, names}}`.
+- `AshMdm.Match.judge/4` and `AshMdm.Match.Comparisons`: a pair's score,
+  explanation, rule set hash and how every field compared, for a candidate to
+  store. Outcomes only, never a value.
+- `AshMdm.Match.Describe`: a rule set, what it adds up to, the change between
+  two and one pair's score, in plain translatable sentences; and
+  `AshMdm.Calculations.MatchText`, the same as a string calculation.
+- `AshMdm.Learning`: proposes a better rule set from judged pairs, choosing by
+  cross validation and measuring once on held-out pairs; with
+  `AshMdm.Learning.Replay`, the `AshMdm.Learning.Source` behaviour a host
+  implements, and the `{:match_rule_proposal, ...}` resource macro.
+- `AshMdm.Induction`: the search for match rules nobody wrote, compiled only
+  when the host has `ash_induction`, an optional dependency under its own
+  licence.
+- `:match_candidate` gains `comparisons` and `rule_set_hash`, accepted by both
+  create actions, and a `:rescore` action for a pair nobody has decided.
+  **A host runs `mix ash.codegen` for the two nullable columns.**
+- A conflict rule its guard switched off records `"differs"` in its
+  explanation entry, so the pair can be replayed under rules that count it.
 - `AshMdm.Info.kind/1`: which `AshMdm.Resources` macro built a resource,
   returned as the kind atom (`:mapping`, `:match_rule_set`,
   `:match_candidate`, `:attribute_assertion`, `:completeness_profile`,

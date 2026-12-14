@@ -11,6 +11,8 @@ defmodule AshMdm.Match do
 
   @moduledoc since: "0.1.0"
 
+  alias AshMdm.Match.Comparisons
+
   @combines ~w(weighted_mean independent)
   @evidence_kinds ~w(exact fuzzy overlap)
   @guards ~w(unless_agreed when_agreed)
@@ -144,7 +146,8 @@ defmodule AshMdm.Match do
   a conflict. A conflict rule has no weight and is not evidence: it never
   counts towards the mean or the product, and a guard cannot name it. Its
   entry is `%{"factor" => f, "applied" => boolean}`, with `"missing" => true`
-  when a side had no value.
+  when a side had no value. One its guard switched off adds `"differs"`,
+  whether the values differed all the same.
 
   ## Guards
 
@@ -179,21 +182,182 @@ defmodule AshMdm.Match do
   @spec score([map()], map(), map(), keyword()) :: {Decimal.t(), map()}
   def score(rules, staged_map, golden_map, opts) when is_list(rules) and is_list(opts) do
     combine = combine!(Keyword.get(opts, :combine))
-    judged = Enum.map(rules, &{&1, contribution(&1, staged_map, golden_map)})
+
+    rules
+    |> Enum.map(&{&1, contribution(&1, staged_map, golden_map)})
+    |> fold(combine, &with_tokens(&1, &2, staged_map, golden_map))
+  end
+
+  # The one fold of a pair's judgements into a score, whether they were just
+  # computed from two records (`score/4`) or read back (`rescore/3`).
+  defp fold(judged, combine, decorate) do
     agreed = agreed(judged)
 
     {total_weight, parts} =
       Enum.reduce(judged, {Decimal.new(0), %{}}, fn {rule, judgement}, {w, exp} ->
         {counted_weight, part} = entry(rule, judgement, agreed)
-        part = with_tokens(part, rule, staged_map, golden_map)
 
-        {Decimal.add(w, counted_weight), Map.put(exp, rule["name"], part)}
+        {Decimal.add(w, counted_weight), Map.put(exp, rule["name"], decorate.(part, rule))}
       end)
 
-    score = parts |> combined(total_weight, combine) |> apply_conflicts(parts)
-
-    {score, parts}
+    {parts |> combined(total_weight, combine) |> apply_conflicts(parts), parts}
   end
+
+  @doc """
+  Scores a pair and returns what a host stores on its match candidate:
+  `%{score:, explanation:, comparisons:, rule_set_hash:}`.
+
+  `score` and `explanation` are `score/3`'s. `comparisons`
+  (`AshMdm.Match.Comparisons`) records how every field compared, whether or
+  not a rule read it, and `rule_set_hash` names the rules that scored the
+  pair. Together they let a later rule set be replayed over the pair
+  (`rescore/3`) without its records, including a rule nobody had written yet.
+  `opts` are `AshMdm.Match.Comparisons.compare/3`'s.
+  """
+  @spec judge(%{required(:rules) => [map()], optional(atom()) => term()}, map(), map(), keyword()) ::
+          %{
+            score: Decimal.t(),
+            explanation: map(),
+            comparisons: map(),
+            rule_set_hash: String.t() | nil
+          }
+  def judge(%{rules: _rules} = rule_set, staged_map, golden_map, opts \\ []) do
+    {score, explanation} = score(rule_set, staged_map, golden_map)
+
+    %{
+      score: score,
+      explanation: explanation,
+      comparisons: Comparisons.compare(staged_map, golden_map, opts),
+      rule_set_hash: Map.get(rule_set, :content_hash)
+    }
+  end
+
+  @doc """
+  Scores an already judged pair under another rule set, from what was
+  recorded when it was judged and not from its records, which may have
+  changed or gone. Same fold as `score/3`, so `rescore(rule_set, explanation)`
+  of the rule set that produced the explanation is exactly its score.
+
+  Returns `{:ok, {score, explanation}}`, or `{:error, {:not_replayable,
+  [rule name]}}` naming the rules whose comparison was never recorded. A
+  pair is never replayed with a guess.
+
+  A weight, a factor, a guard, a fuzzy `min` and an overlap `measure` or
+  `threshold` may all differ from the rules that scored the pair: the
+  explanation keeps what they need. A rule that compares something new is
+  read from `:comparisons`.
+
+  Options:
+
+    * `:scored_by`: the rules that produced the explanation. With them an
+      entry is reused only when the rule of that name still compares the same
+      thing. Without them a rule's name is taken to identify its comparison,
+      so pass them whenever the pair may come from an older rule set.
+    * `:comparisons`: the pair's `AshMdm.Match.Comparisons`, as recorded.
+  """
+  @spec rescore(
+          [map()] | %{required(:rules) => [map()], optional(atom()) => term()},
+          map() | nil,
+          keyword()
+        ) :: {:ok, {Decimal.t(), map()}} | {:error, {:not_replayable, [String.t()]}}
+  def rescore(rules_or_rule_set, explanation, opts \\ [])
+
+  def rescore(%{rules: rules} = rule_set, explanation, opts),
+    do: rescore(rules, explanation, Keyword.put(opts, :combine, Map.get(rule_set, :combine)))
+
+  def rescore(rules, explanation, opts) when is_list(rules) do
+    combine = combine!(Keyword.get(opts, :combine))
+    scored_by = opts[:scored_by] && Map.new(opts[:scored_by], &{&1["name"], &1})
+    comparisons = opts[:comparisons] || %{}
+
+    judged =
+      Enum.map(rules, &{&1, recorded(&1, explanation || %{}, scored_by, comparisons)})
+
+    agreed = agreed(judged)
+
+    case for {rule, :unknown} <- judged, unknown_matters?(rule, agreed), do: rule["name"] do
+      [] -> {:ok, fold(judged, combine, fn part, _rule -> part end)}
+      names -> {:error, {:not_replayable, Enum.sort(names)}}
+    end
+  end
+
+  # What one rule found on the pair: from its own entry when that entry
+  # compared the same thing, else from the pair's recorded comparisons.
+  defp recorded(rule, explanation, scored_by, comparisons) do
+    with true <- same_comparison?(rule, scored_by),
+         entry when is_map(entry) <- explanation[rule["name"]],
+         judgement when judgement != :unknown <- judgement_of(rule, entry) do
+      judgement
+    else
+      _not_recorded -> Comparisons.judgement(rule, comparisons)
+    end
+  end
+
+  defp same_comparison?(_rule, nil), do: true
+
+  defp same_comparison?(rule, scored_by) do
+    case scored_by[rule["name"]] do
+      nil -> false
+      scorer -> comparison_of(scorer) == comparison_of(rule)
+    end
+  end
+
+  # What a rule compares, apart from how much that counts.
+  defp comparison_of(rule) do
+    rule
+    |> Map.take(~w(kind field fields algorithm standardize locale))
+    |> Map.reject(fn {_key, value} -> value in [nil, []] end)
+    |> then(fn
+      %{"kind" => "fuzzy"} = fuzzy -> Map.put_new(fuzzy, "algorithm", "levenshtein")
+      other -> other
+    end)
+  end
+
+  defp judgement_of(_rule, %{"missing" => true}), do: :missing
+
+  # A conflict its guard switched off says `differs`; one recorded before
+  # that was kept does not, and cannot be switched back on.
+  defp judgement_of(%{"kind" => "conflict"}, %{"suppressed" => true} = entry) do
+    case entry["differs"] do
+      differs? when is_boolean(differs?) -> {:conflict, differs?}
+      _not_recorded -> :unknown
+    end
+  end
+
+  defp judgement_of(%{"kind" => "conflict"}, %{"applied" => applied?}) when is_boolean(applied?),
+    do: {:conflict, applied?}
+
+  defp judgement_of(%{"kind" => "fuzzy"} = rule, %{"detail" => %{"similarity" => similarity}}),
+    do: similarity |> decimal() |> similar(rule)
+
+  defp judgement_of(%{"kind" => "fuzzy"} = rule, %{"c" => c}), do: c |> decimal() |> similar(rule)
+
+  defp judgement_of(%{"kind" => "overlap"} = rule, %{
+         "detail" => %{"shared" => shared, "union" => union}
+       }),
+       do: overlap(rule, shared, union)
+
+  defp judgement_of(%{"kind" => "exact"}, %{"c" => c}), do: decimal(c) || :unknown
+  defp judgement_of(_rule, _entry), do: :unknown
+
+  defp similar(nil, _rule), do: :unknown
+  defp similar(similarity, rule), do: at_least_min(similarity, rule)
+
+  # A comparison nobody recorded does not matter when the rule's guard
+  # switches it off anyway. An evidence rule's always does: its entry is part
+  # of the explanation a person reads.
+  defp unknown_matters?(%{"kind" => "conflict"} = rule, agreed),
+    do: not match?({:suppressed, _part}, guarded(rule, %{}, agreed))
+
+  defp unknown_matters?(_evidence, _agreed), do: true
+
+  @doc false
+  # A rule's comparison as `score/4` judges it, for `Comparisons`, which must
+  # reach the same judgement from what it recorded.
+  def fuzzy_judgement(rule, similarity), do: at_least_min(similarity, rule)
+
+  @doc false
+  def overlap_judgement(rule, shared, union), do: overlap(rule, shared, union)
 
   @doc """
   Whether one entry of `score/3`'s explanation is a rule that agreed: an
@@ -363,10 +527,11 @@ defmodule AshMdm.Match do
       case judgement do
         :missing -> %{"factor" => factor(rule), "applied" => false, "missing" => true}
         {:conflict, differ?} -> %{"factor" => factor(rule), "applied" => differ?}
+        :unknown -> %{"factor" => factor(rule), "applied" => false}
       end
 
     case guarded(rule, part, agreed) do
-      {:suppressed, part} -> {Decimal.new(0), Map.put(part, "applied", false)}
+      {:suppressed, part} -> {Decimal.new(0), switched_off(part, judgement)}
       {:counted, part} -> {Decimal.new(0), part}
     end
   end
@@ -379,6 +544,13 @@ defmodule AshMdm.Match do
       {:counted, part} -> {weight, part}
     end
   end
+
+  # A guard switched the conflict off. `differs` keeps what was found, so the
+  # pair can be replayed under rules that would have counted it.
+  defp switched_off(part, {:conflict, differ?}),
+    do: Map.merge(part, %{"applied" => false, "differs" => differ?})
+
+  defp switched_off(part, _missing_or_unknown), do: Map.put(part, "applied", false)
 
   defp combined(parts, total_weight, "weighted_mean") do
     if Decimal.eq?(total_weight, 0) do
@@ -434,7 +606,7 @@ defmodule AshMdm.Match do
 
   defp guarded?(rule), do: Enum.any?(@guards, &Map.has_key?(rule, &1))
 
-  defp agrees?(_rule, :missing), do: false
+  defp agrees?(_rule, unjudged) when unjudged in [:missing, :unknown], do: false
   defp agrees?(rule, {:detail, c, _detail}), do: agrees?(rule, c)
 
   defp agrees?(%{"kind" => "fuzzy", "min" => min}, %Decimal{} = c) when is_number(min),
@@ -537,24 +709,27 @@ defmodule AshMdm.Match do
       :missing
     else
       shared = s |> MapSet.intersection(g) |> MapSet.size()
-      union = MapSet.size(s) + MapSet.size(g) - shared
-      measure = rule["measure"] || "count"
-      threshold = threshold(measure, rule["threshold"])
-      value = if measure == "jaccard", do: shared / union, else: shared
-      met? = value >= threshold
-
-      {:detail, Decimal.new(if(met?, do: 1, else: 0)),
-       %{
-         "measure" => measure,
-         "threshold" => threshold,
-         "shared" => shared,
-         "union" => union,
-         "value" => value
-       }}
+      overlap(rule, shared, MapSet.size(s) + MapSet.size(g) - shared)
     end
   end
 
   defp contribution(_unknown_kind, _staged, _golden), do: Decimal.new(0)
+
+  defp overlap(rule, shared, union) do
+    measure = rule["measure"] || "count"
+    threshold = threshold(measure, rule["threshold"])
+    value = if measure == "jaccard", do: shared / union, else: shared
+    met? = value >= threshold
+
+    {:detail, Decimal.new(if(met?, do: 1, else: 0)),
+     %{
+       "measure" => measure,
+       "threshold" => threshold,
+       "shared" => shared,
+       "union" => union,
+       "value" => value
+     }}
+  end
 
   defp threshold("count", nil), do: 1
   defp threshold(_measure, threshold), do: threshold

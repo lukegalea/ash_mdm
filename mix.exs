@@ -45,6 +45,10 @@ defmodule AshMdm.MixProject do
       {:spark, "~> 2.0"},
       {:jason, "~> 1.4"},
       {:ash_provenance, github: "lukegalea/ash_provenance"},
+      # The search kernel behind `AshMdm.Induction`, which is compiled only when a
+      # host has it. Optional because it is not MIT: a host reads its licence
+      # (LicenseRef-Individual-Use-1.0) and adds it itself, or goes without.
+      {:ash_induction, github: "lukegalea/ash_induction", optional: true},
       # Required by Spark.Formatter, which formats the DSL blocks.
       {:sourceror, "~> 1.7", only: [:dev, :test]},
       # Dev-and-test-only: the laws judge (`mix ash_agent.laws`), run by

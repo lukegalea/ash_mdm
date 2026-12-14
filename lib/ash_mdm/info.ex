@@ -13,8 +13,8 @@ defmodule AshMdm.Info do
 
   @doc """
   The kind of the `AshMdm.Resources` macro that built `resource`: one of
-  `:mapping`, `:match_rule_set`, `:match_candidate`, `:attribute_assertion`,
-  `:completeness_profile`, `:resolver` or `:attribute_gap`.
+  `:mapping`, `:match_rule_set`, `:match_candidate`, `:match_rule_proposal`,
+  `:attribute_assertion`, `:completeness_profile`, `:resolver` or `:attribute_gap`.
 
   Returns only the kind atom, never the macro's options. Returns `nil` for a
   resource not built by one of these macros, a module that is not a resource,

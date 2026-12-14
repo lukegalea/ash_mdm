@@ -18,6 +18,7 @@ defmodule AshMdm.Fixtures do
     resource AshMdm.Fixtures.MatchRuleSet
     resource AshMdm.Fixtures.TenantMatchRuleSet
     resource AshMdm.Fixtures.MatchCandidate
+    resource AshMdm.Fixtures.MatchRuleProposal
     resource AshMdm.Fixtures.AttributeAssertion
     resource AshMdm.Fixtures.SensitiveAttributeAssertion
     resource AshMdm.Fixtures.CompletenessProfile
@@ -176,6 +177,10 @@ defmodule AshMdm.Fixtures.MatchRuleSet do
     data_layer: AshPostgres.DataLayer
 
   use AshMdm.Resources, {:match_rule_set, repo: AshMdm.Test.Repo, table: "mdm_match_rule_sets"}
+
+  calculations do
+    calculate :rules_text, :string, {AshMdm.Calculations.MatchText, of: :rules}
+  end
 end
 
 defmodule AshMdm.Fixtures.TenantMatchRuleSet do
@@ -212,6 +217,18 @@ defmodule AshMdm.Fixtures.MatchCandidate do
 
   use AshMdm.Resources, {:match_candidate, []}
 
+  calculations do
+    calculate :why,
+              :string,
+              {AshMdm.Calculations.MatchText, of: :pair, rule_set: AshMdm.Fixtures.MatchRuleSet}
+  end
+
+  actions do
+    update :decide do
+      accept [:status]
+    end
+  end
+
   # The :match_candidate macro emits no postgres block; the host supplies it.
   postgres do
     table "mdm_match_candidates"
@@ -225,6 +242,71 @@ defmodule AshMdm.Fixtures.MatchCandidate do
         message: "exactly one of staged_record_id and other_golden_id must be set"
       )
     end
+  end
+end
+
+defmodule AshMdm.Fixtures.LearningSource do
+  @moduledoc "The suite's `AshMdm.Learning.Source`: decided candidates, and a fixed band table."
+
+  @behaviour AshMdm.Learning.Source
+
+  require Ash.Query
+
+  alias AshMdm.Fixtures.{MatchCandidate, MatchRuleSet}
+
+  @impl true
+  def verdicts(golden_resource, _scope, _tenant) do
+    rules = MatchRuleSet |> Ash.read!() |> Map.new(&{&1.content_hash, &1.rules})
+
+    MatchCandidate
+    |> Ash.Query.filter(golden_resource == ^golden_resource and status in [:confirmed, :rejected])
+    |> Ash.read!()
+    |> Enum.map(fn candidate ->
+      %{
+        id: candidate.id,
+        explanation: candidate.explanation,
+        comparisons: candidate.comparisons,
+        scored_by: rules[candidate.rule_set_hash],
+        verdict: if(candidate.status == :confirmed, do: :match, else: :non_match)
+      }
+    end)
+  end
+
+  @impl true
+  def band(_golden_resource, _tenant),
+    do: {:ok, %{id: nil, band: {fn score, _explanation, _pair -> score end, &decide/1}}}
+
+  @impl true
+  def options(_golden_resource), do: [induction: [max_generations: 2, max_evaluations: 120]]
+
+  defp decide(score) do
+    cond do
+      Decimal.compare(score, "0.9") != :lt -> {:ok, :admit}
+      Decimal.compare(score, "0.5") != :lt -> {:ok, :review}
+      true -> {:ok, :omit}
+    end
+  end
+end
+
+defmodule AshMdm.Fixtures.MatchRuleProposal do
+  @moduledoc "The macro-generated MatchRuleProposal on the suite's own base."
+
+  use Ash.Resource,
+    domain: AshMdm.Fixtures,
+    data_layer: AshPostgres.DataLayer
+
+  use AshMdm.Resources,
+      {:match_rule_proposal,
+       repo: AshMdm.Test.Repo,
+       table: "mdm_match_rule_proposals",
+       rule_set: AshMdm.Fixtures.MatchRuleSet,
+       source: AshMdm.Fixtures.LearningSource}
+
+  calculations do
+    calculate :changes_text,
+              :string,
+              {AshMdm.Calculations.MatchText,
+               of: :changes, rule_set: AshMdm.Fixtures.MatchRuleSet}
   end
 end
 
