@@ -22,7 +22,8 @@
   when the host has `ash_induction`, an optional dependency under its own
   licence.
 - `:match_candidate` gains `comparisons` and `rule_set_hash`, accepted by both
-  create actions, and a `:rescore` action for a pair nobody has decided.
+  create actions, and a `:rescore` action for a pair nobody has decided, which
+  takes `comparisons` too for a host that judges the pair's records again.
   **A host runs `mix ash.codegen` for the two nullable columns.**
 - A conflict rule its guard switched off records `"differs"` in its
   explanation entry, so the pair can be replayed under rules that count it.

@@ -120,8 +120,9 @@ defmodule AshMdm.Resources do
   `comparisons` and `rule_set_hash` are what `AshMdm.Match.judge/4` returns
   beside them: store them when the pair is scored, because a rule learned
   later can only be tried on pairs that kept them. `:rescore` is how a waiting
-  pair takes the score of a newly active rule set (`AshMdm.Match.rescore/3`);
-  it refuses a pair that has been decided.
+  pair takes the score of a newly active rule set, from what was recorded
+  (`AshMdm.Match.rescore/3`) or judged again on its records, whose
+  `comparisons` then go with it; it refuses a pair that has been decided.
   The machine `:update` may set `:band` and the machine statuses but refuses
   `:confirmed`/`:rejected`, which are a person's acts on host-defined gated
   actions; `:record_verdict_ref` stamps `human_verdict_ref` afterwards.
@@ -647,7 +648,7 @@ defmodule AshMdm.Resources do
 
         update :rescore do
           description "Scores a waiting pair under the rules now in force. A decided pair keeps the score it was decided on."
-          accept [:score, :explanation, :rule_set_hash, :band]
+          accept [:score, :explanation, :comparisons, :rule_set_hash, :band]
           validate attribute_equals(:status, :pending)
         end
 

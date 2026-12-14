@@ -164,6 +164,11 @@ defmodule AshMdm.MatchRuleProposalTest do
     rescored = waiting |> Ash.Changeset.for_update(:rescore, attrs) |> Ash.update!()
     assert Decimal.equal?(rescored.score, score)
     assert rescored.rule_set_hash == "new"
+    assert rescored.comparisons == decided.comparisons
+
+    judged_again = Map.put(attrs, :comparisons, %{"email" => %{"same" => false}})
+    again = rescored |> Ash.Changeset.for_update(:rescore, judged_again) |> Ash.update!()
+    assert again.comparisons == %{"email" => %{"same" => false}}
   end
 
   test "a pair and a rule set explain themselves", %{active: active} do
