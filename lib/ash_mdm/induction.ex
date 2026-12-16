@@ -34,7 +34,8 @@ if Code.ensure_loaded?(AshInduction.Search) do
 
     `judge` is `(rules, pair -> cost)`. `opts` are `AshInduction.Search.run/5`'s.
     An `:on_generation` function is also given the finished walk's snapshot
-    last, the generation the budget ran out in included.
+    last, the generation the budget ran out in included, with the search's
+    `:stop_reason`, which no earlier snapshot has.
     """
     @spec search(map(), [map()], ([map()], map() -> number()), keyword()) :: [map()]
     def search(rule_set, pairs, judge, opts \\ [])
@@ -49,7 +50,8 @@ if Code.ensure_loaded?(AshInduction.Search) do
         {:ok, result} ->
           # A generation the budget ran out in is not reported by the search
           # itself, so the finished walk is reported once more at the end.
-          if on_generation = opts[:on_generation], do: on_generation.(result.state)
+          if on_generation = opts[:on_generation],
+            do: on_generation.(Map.put(result.state, :stop_reason, result.stop_reason))
 
           case result.candidates do
             [best | _] -> best.candidate

@@ -235,8 +235,10 @@ natively; the package never assumes an actor model.
   from.
 - To review the search (which pair a person should decide next, where the
   candidates disagree), pass `on_walk:` to `AshMdm.Learning.propose/3` and keep
-  the last snapshot it is given. It covers the tune side only, never a
-  held-out pair, and comes whether or not anything is proposed.
+  the last snapshot it is given (the only one with `:stop_reason`); a
+  `Learning.Source` gets it through the optional `walk/5`. It covers the tune
+  side only, never a held-out pair, comes whether or not anything is
+  proposed, and carries `:verdicts_digest` to name the run.
 - A match rule may list `"standardize"`, a closed vocabulary in
   `AshMdm.Standardize`, applied after trim and lowercase. `lei` returns nil for
   a value that fails its check, so a bad identifier counts as absent. A rule

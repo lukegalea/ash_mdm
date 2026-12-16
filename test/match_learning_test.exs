@@ -362,6 +362,9 @@ defmodule AshMdm.MatchLearningTest do
 
       finished = List.last(walks)
       assert [_ | _] = finished.evaluated
+      assert finished.stop_reason in [:budget_exhausted, :early_stop, :generations_exhausted]
+      refute Enum.any?(Enum.drop(walks, -1), &Map.has_key?(&1, :stop_reason))
+      assert Enum.all?(walks, &(&1.verdicts_digest == proposal.verdicts_digest))
       assert Enum.any?(finished.evaluated, &(&1.candidate == proposal.rules))
 
       # It is plain data a host can store.

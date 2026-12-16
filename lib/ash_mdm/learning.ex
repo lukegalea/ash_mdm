@@ -121,7 +121,9 @@ defmodule AshMdm.Learning do
       back, as a review of what to ask a person next does. Only the search
       over the whole tune side calls it, never the cross-validation ones, and
       whether or not anything is proposed. The last call holds the finished
-      walk. Held-out pairs are never in it.
+      walk, and only it has `:stop_reason`. Every snapshot carries
+      `:verdicts_digest`, the digest of the pairs walked over, which a
+      proposal of the same run stores too. Held-out pairs are never in it.
   """
   @spec propose(map(), [Replay.pair()], keyword()) :: {:ok, proposal()} | {:error, refusal()}
   def propose(%{rules: rules} = rule_set, pairs, opts) when is_list(rules) and is_list(pairs) do
@@ -238,7 +240,7 @@ defmodule AshMdm.Learning do
     declined = MapSet.new(Keyword.get(opts, :declined, []))
     max_chance = Keyword.get(opts, :max_chance, @max_chance)
     folds = Enum.group_by(tune, &fold(&1.id, ctx.seed))
-    walked = Map.put(ctx, :on_walk, Keyword.get(opts, :on_walk))
+    walked = Map.put(ctx, :on_walk, on_walk(Keyword.get(opts, :on_walk), tune))
 
     changed =
       for strategy <- Keyword.get(opts, :strategies, strategies()),
@@ -263,6 +265,14 @@ defmodule AshMdm.Learning do
       better == [] -> {:error, :no_improvement}
       true -> {:ok, Enum.max_by(better, & &1.validation["gain"]), tried}
     end
+  end
+
+  # Every snapshot names the pairs it was walked over, as the proposal does.
+  defp on_walk(nil, _tune), do: nil
+
+  defp on_walk(on_walk, tune) do
+    verdicts_digest = digest(tune)
+    &on_walk.(Map.put(&1, :verdicts_digest, verdicts_digest))
   end
 
   defp better?(_validation, nil), do: true
