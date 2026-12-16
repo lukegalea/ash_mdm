@@ -174,6 +174,28 @@ defmodule AshMdm.MatchRuleProposalTest do
     assert again.comparisons == %{"email" => %{"same" => false}}
   end
 
+  test "a pair drawn for a random check keeps the score it was drawn on", %{active: active} do
+    [decided] = judge_pairs(active, 2..2)
+    waiting = decided |> Ash.Changeset.for_update(:decide, %{status: :pending}) |> Ash.update!()
+
+    audited =
+      waiting
+      |> Ash.Changeset.for_update(:update, %{band: :review, audit_of: :admit})
+      |> Ash.update!()
+
+    assert audited.audit_of == :admit
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             audited
+             |> Ash.Changeset.for_update(:rescore, %{score: Decimal.new("0.1"), band: :omit})
+             |> Ash.update()
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             waiting
+             |> Ash.Changeset.for_update(:update, %{audit_of: :review})
+             |> Ash.update()
+  end
+
   test "a pair and a rule set explain themselves", %{active: active} do
     pair = %{"email" => "a@x.org", "name" => "Ann"}
     judged = Match.judge(active, pair, %{pair | "name" => "Bob"})

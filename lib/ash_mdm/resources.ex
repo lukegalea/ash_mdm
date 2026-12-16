@@ -574,6 +574,13 @@ defmodule AshMdm.Resources do
           description "Resolved by the host's band table — never by this package."
         end
 
+        attribute :audit_of, :atom do
+          public? true
+          constraints one_of: [:admit, :omit]
+
+          description "Set when the host drew the pair at random for a person to check: the band its table gave, which a person decides instead. Nil otherwise."
+        end
+
         attribute :status, :atom do
           allow_nil? false
           public? true
@@ -637,7 +644,7 @@ defmodule AshMdm.Resources do
         end
 
         update :update do
-          accept [:band, :status]
+          accept [:band, :status, :audit_of]
 
           # :confirmed/:rejected are a person's acts with their own gated
           # actions; the machine path (:update) may only set machine states —
@@ -650,6 +657,8 @@ defmodule AshMdm.Resources do
           description "Scores a waiting pair under the rules now in force. A decided pair keeps the score it was decided on."
           accept [:score, :explanation, :comparisons, :rule_set_hash, :band]
           validate attribute_equals(:status, :pending)
+          # A person checks an audited pair on the score it was drawn on.
+          validate attribute_equals(:audit_of, nil)
         end
 
         update :record_verdict_ref do
