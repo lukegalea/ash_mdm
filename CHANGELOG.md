@@ -4,6 +4,10 @@
 
 ### Added
 
+- `:match_candidate` gains `audit_of` (`:admit` or `:omit`): the band a host's
+  table gave a pair it drew at random for a person to check instead. The
+  machine `:update` accepts it, and `:rescore` refuses an audited pair. A host
+  needs a migration: run `mix ash.codegen` after upgrading.
 - `AshMdm.Match.rescore/3`: the score of an already judged pair under other
   rules, from its stored explanation and comparisons. It is exactly what
   `score/3` gives for the same rules, with `combine`, conflicts, guards and
