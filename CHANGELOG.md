@@ -4,6 +4,14 @@
 
 ### Added
 
+- `AshMdm.Induction.Separate`: the `:induce` search also tries rules that read
+  two fields together, found by `ash_induction`'s separator search over each
+  pair's recorded comparisons: one `exact` rule over both fields, a rule that
+  counts only when another agreed (or unless it did), and a conflict guarded
+  the same way. A missing value is unknown to it, never a difference.
+- `AshMdm.Learning.propose/3` takes `on_walk:`, given the `:induce` search's
+  snapshot over the whole tune side, so a host can keep the walk and review
+  its candidates; `AshMdm.Induction.search/4` reports the finished walk last.
 - `:match_candidate` gains `audit_of` (`:admit` or `:omit`): the band a host's
   table gave a pair it drew at random for a person to check instead. The
   machine `:update` accepts it, and `:rescore` refuses an audited pair. A host

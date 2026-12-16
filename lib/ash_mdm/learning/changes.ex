@@ -51,6 +51,7 @@ defmodule AshMdm.Changes.ProposeMatchRules do
          :ok <- due(automatic?, earlier, pairs),
          {:ok, %{id: band_table_id, band: band}} <- source.band(golden_resource, tenant),
          options = options(source, golden_resource, earlier, band, automatic?),
+         options = walked(options, source, {golden_resource, scope, tenant, base}),
          {:ok, proposal} <- Learning.propose(base, pairs, options) do
       Ash.Changeset.put_context(changeset, :ash_mdm_learned, {base, band_table_id, proposal})
     else
@@ -111,6 +112,12 @@ defmodule AshMdm.Changes.ProposeMatchRules do
       if function_exported?(source, :options, 1), do: source.options(golden_resource), else: []
 
     asked |> Keyword.merge(given) |> Keyword.merge(band: band, declined: declined)
+  end
+
+  defp walked(options, source, {golden_resource, scope, tenant, base}) do
+    if function_exported?(source, :walk, 5),
+      do: Keyword.put(options, :on_walk, &source.walk(golden_resource, scope, tenant, base, &1)),
+      else: options
   end
 
   defp file(changeset, opts, context) do

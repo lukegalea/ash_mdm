@@ -130,6 +130,40 @@ defmodule AshMdm.MatchLearningTest do
              )
     end
 
+    test "a rule that reads two fields together is found when neither field tells alone" do
+      # Two people often share a street or a postcode, almost never both.
+      pairs =
+        for n <- 1..300 do
+          verdict = if rem(n, 2) == 0, do: :match, else: :non_match
+          :rand.seed(:exsss, {7, n, 1})
+
+          {street?, zip?} =
+            case verdict do
+              :match -> {:rand.uniform() < 0.95, :rand.uniform() < 0.95}
+              :non_match -> if :rand.uniform() < 0.5, do: {true, false}, else: {false, true}
+            end
+
+          agreed = [
+            email: :rand.uniform() < if(verdict == :match, do: 0.3, else: 0.0),
+            name: :rand.uniform() < if(verdict == :match, do: 0.8, else: 0.5),
+            street: street?,
+            zip: zip?
+          ]
+
+          pair_of(@independent, "pair-7-#{n}", verdict, records_agreeing(agreed))
+        end
+
+      assert {:ok, proposal} = learn(pairs)
+      assert proposal.strategy == :induce
+
+      assert Enum.any?(proposal.rules, &reads_both?(&1, proposal.rules, "street", "zip")),
+             inspect(proposal.rules, pretty: true)
+
+      assert Decimal.gt?(proposal.replay["held_out"]["lift"]["recall"], "0.2")
+      after_set = %{@independent | rules: proposal.rules}
+      for pair <- pairs, do: assert_no_drift(after_set, pair)
+    end
+
     test "labels that mean nothing propose nothing" do
       chances = [
         email: [match: 0.3, non_match: 0.3],
@@ -209,6 +243,7 @@ defmodule AshMdm.MatchLearningTest do
                Learning.propose(@independent, pairs,
                  band: band(),
                  strategies: [:induce],
+                 induction: [max_evaluations: 150],
                  declined: [proposal.change_key]
                )
 
@@ -300,6 +335,113 @@ defmodule AshMdm.MatchLearningTest do
              Replay.run(@independent, now, %{tune: [pair], held_out: []}, band())
 
     assert %{"verdicts" => 1, "replayed" => 0, "skipped" => 1} = summary
+  end
+
+  describe "the walk" do
+    test "a host is given the search over the whole tune side, and only that one" do
+      pairs =
+        pairs(@independent, 240, 1,
+          email: [match: 0.3, non_match: 0.0],
+          name: [match: 0.8, non_match: 0.5],
+          phone: [match: 0.95, non_match: 0.01]
+        )
+
+      me = self()
+
+      {:ok, proposal} =
+        Learning.propose(@independent, pairs,
+          band: band(),
+          strategies: [:induce],
+          induction: [max_evaluations: 150, max_generations: 3],
+          on_walk: &send(me, {:walk, &1})
+        )
+
+      walks = collect_walks([])
+      # Five cross-validation searches would have called it up to fifteen times more.
+      assert length(walks) in 1..3
+
+      finished = List.last(walks)
+      assert [_ | _] = finished.evaluated
+      assert Enum.any?(finished.evaluated, &(&1.candidate == proposal.rules))
+
+      # It is plain data a host can store.
+      assert finished == finished |> :erlang.term_to_binary() |> :erlang.binary_to_term()
+    end
+
+    test "it is given whether or not there is anything to propose" do
+      pairs =
+        pairs(@independent, 100, 100,
+          email: [match: 0.3, non_match: 0.3],
+          name: [match: 0.6, non_match: 0.6]
+        )
+
+      me = self()
+
+      assert {:error, _nothing} =
+               Learning.propose(@independent, pairs,
+                 band: band(),
+                 strategies: [:induce],
+                 induction: [max_evaluations: 60, max_generations: 2],
+                 on_walk: &send(me, {:walk, &1})
+               )
+
+      assert [_ | _] = collect_walks([])
+    end
+  end
+
+  defp collect_walks(walks) do
+    receive do
+      {:walk, walk} -> collect_walks([walk | walks])
+    after
+      0 -> Enum.reverse(walks)
+    end
+  end
+
+  # Records that agree on exactly the fields `agreed` says.
+  defp records_agreeing(agreed) do
+    Enum.reduce(agreed, {%{}, %{}}, fn {field, agree?}, {a, b} ->
+      value = "#{field} #{:rand.uniform(1_000_000)}"
+      other = if agree?, do: value, else: "zq#{:rand.uniform(1_000_000)} wx"
+      {Map.put(a, to_string(field), value), Map.put(b, to_string(field), other)}
+    end)
+  end
+
+  defp pair_of(rule_set, id, verdict, {a, b}) do
+    judged = Match.judge(rule_set, a, b)
+
+    %{
+      id: id,
+      verdict: verdict,
+      explanation: judged.explanation |> Jason.encode!() |> Jason.decode!(),
+      comparisons: judged.comparisons |> Jason.encode!() |> Jason.decode!(),
+      scored_by: rule_set.rules,
+      records: {a, b}
+    }
+  end
+
+  # One rule over both fields, or a rule on one that counts only when the
+  # rule on the other agreed.
+  defp reads_both?(rule, rules, one, other) do
+    fields = &List.wrap(&1["fields"] || &1["field"])
+    named = Map.new(rules, &{&1["name"], &1})
+
+    cond do
+      rule["kind"] == "conflict" ->
+        false
+
+      Enum.sort(fields.(rule)) == Enum.sort([one, other]) ->
+        true
+
+      guard = rule["when_agreed"] ->
+        mine = fields.(rule)
+
+        Enum.any?(List.flatten(guard), fn name ->
+          Enum.sort(mine ++ fields.(named[name] || %{})) == Enum.sort([one, other])
+        end)
+
+      true ->
+        false
+    end
   end
 
   # A smaller search than the default: these tests plant one thing to find.
