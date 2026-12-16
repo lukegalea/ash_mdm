@@ -84,6 +84,10 @@ defmodule AshMdm.MatchRuleProposalTest do
     assert {:ok, proposal} = propose(%{automatic: true})
     assert %{status: :proposed, strategy: "induce", automatic: true} = proposal
     assert proposal.base_rule_set_id == active.id
+
+    # The source kept the walk, starting from the rules in force.
+    active_id = active.id
+    assert_received {:walked, @golden, "", ^active_id, %{evaluated: [_ | _]}}
     assert proposal.held_out_evidence == :sufficient
 
     draft = Ash.get!(MatchRuleSet, proposal.rule_set_id)

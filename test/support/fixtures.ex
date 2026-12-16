@@ -279,6 +279,11 @@ defmodule AshMdm.Fixtures.LearningSource do
   @impl true
   def options(_golden_resource), do: [induction: [max_generations: 2, max_evaluations: 120]]
 
+  # The proposal runs in the caller's process, so a test receives the walk.
+  @impl true
+  def walk(golden_resource, scope, _tenant, rule_set, snapshot),
+    do: send(self(), {:walked, golden_resource, scope, rule_set.id, snapshot})
+
   defp decide(score) do
     cond do
       Decimal.compare(score, "0.9") != :lt -> {:ok, :admit}

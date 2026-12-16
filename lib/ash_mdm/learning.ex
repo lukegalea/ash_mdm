@@ -19,7 +19,9 @@ defmodule AshMdm.Learning do
       to mean nothing (`:floored`);
     * `:induce`: rules nobody wrote. It searches small edits of the rule set:
       new evidence, new conflicts, guards, minimums and weights, over the
-      fields recorded in each pair's `AshMdm.Match.Comparisons`. It needs the
+      fields recorded in each pair's `AshMdm.Match.Comparisons`, and rules
+      that read two fields together, found by a separator search over the
+      same comparisons (`AshMdm.Induction.Separate`). It needs the
       optional `ash_induction` dependency, and is left out without it.
 
   ## How it chooses, without fooling itself
@@ -113,6 +115,15 @@ defmodule AshMdm.Learning do
     * `:costs`: overrides of `#{inspect(@costs)}`.
     * `:declined`: the `change_key/2`s of proposals a person declined.
     * `:induction`: options for `AshMdm.Induction.search/4`.
+    * `:on_walk`: an arity-1 function given the `:induce` search's resumable
+      snapshot after each generation (`AshInduction.Search`'s
+      `:on_generation`), so a host can keep the walk and read its candidates
+      back, as a review of what to ask a person next does. Only the search
+      over the whole tune side calls it, never the cross-validation ones, and
+      whether or not anything is proposed. The last call holds the finished
+      walk, and only it has `:stop_reason`. Every snapshot carries
+      `:verdicts_digest`, the digest of the pairs walked over, which a
+      proposal of the same run stores too. Held-out pairs are never in it.
   """
   @spec propose(map(), [Replay.pair()], keyword()) :: {:ok, proposal()} | {:error, refusal()}
   def propose(%{rules: rules} = rule_set, pairs, opts) when is_list(rules) and is_list(pairs) do
@@ -229,10 +240,11 @@ defmodule AshMdm.Learning do
     declined = MapSet.new(Keyword.get(opts, :declined, []))
     max_chance = Keyword.get(opts, :max_chance, @max_chance)
     folds = Enum.group_by(tune, &fold(&1.id, ctx.seed))
+    walked = Map.put(ctx, :on_walk, on_walk(Keyword.get(opts, :on_walk), tune))
 
     changed =
       for strategy <- Keyword.get(opts, :strategies, strategies()),
-          %{rules: rules, report: report} = learn(strategy, tune, ctx),
+          %{rules: rules, report: report} = learn(strategy, tune, walked),
           rules != ctx.set.rules do
         %{
           strategy: strategy,
@@ -253,6 +265,14 @@ defmodule AshMdm.Learning do
       better == [] -> {:error, :no_improvement}
       true -> {:ok, Enum.max_by(better, & &1.validation["gain"]), tried}
     end
+  end
+
+  # Every snapshot names the pairs it was walked over, as the proposal does.
+  defp on_walk(nil, _tune), do: nil
+
+  defp on_walk(on_walk, tune) do
+    verdicts_digest = digest(tune)
+    &on_walk.(Map.put(&1, :verdicts_digest, verdicts_digest))
   end
 
   defp better?(_validation, nil), do: true
@@ -286,7 +306,13 @@ defmodule AshMdm.Learning do
         raise ArgumentError, ":induce needs the ash_induction dependency"
 
       inducer ->
-        %{rules: valid(inducer.search(ctx.set, pairs, judge, ctx.induction), ctx), report: report}
+        induction =
+          case ctx[:on_walk] do
+            nil -> ctx.induction
+            on_walk -> Keyword.put(ctx.induction, :on_generation, on_walk)
+          end
+
+        %{rules: valid(inducer.search(ctx.set, pairs, judge, induction), ctx), report: report}
     end
   end
 

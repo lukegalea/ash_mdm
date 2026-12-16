@@ -145,15 +145,18 @@ if Code.ensure_loaded?(AshInduction.Proposer) do
 
     defp smoothed(count, total), do: (count + 0.5) / (total + 1)
 
-    defp sized(%{"kind" => "conflict"} = rule, _share, _rules, _combine),
+    @doc false
+    # The weighted variants of a new rule: `share` is how often what it reads
+    # goes with a match. Shared with `AshMdm.Induction.Separate`.
+    def sized(%{"kind" => "conflict"} = rule, _share, _rules, _combine),
       do: Enum.map(@factors, &Map.put(rule, "factor", &1))
 
-    defp sized(rule, share, _rules, "independent"),
+    def sized(rule, share, _rules, "independent"),
       do: [Map.put(rule, "weight", share |> Float.round(4) |> min(0.9999))]
 
     # A weight only means something beside the others', so a new rule starts
     # from the average of theirs.
-    defp sized(rule, _share, rules, _weighted_mean) do
+    def sized(rule, _share, rules, _weighted_mean) do
       weights = for r <- rules, r["kind"] != "conflict", do: r["weight"] || 1.0
       average = Enum.sum(weights) / max(length(weights), 1)
       Enum.map([0.5, 1.0, 2.0], &Map.put(rule, "weight", Float.round(&1 * average, 4)))

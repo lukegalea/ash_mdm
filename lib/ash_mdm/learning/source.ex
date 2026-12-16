@@ -40,5 +40,21 @@ defmodule AshMdm.Learning.Source do
   """
   @callback options(golden_resource :: String.t()) :: keyword()
 
-  @optional_callbacks options: 1
+  @doc """
+  Given the `:induce` search's snapshot as it walks, with the rule set it
+  starts from, so the host can keep the walk and review its candidates (which
+  pair a person should decide next). See `AshMdm.Learning.propose/3`'s
+  `:on_walk`: the last call holds the finished walk, it covers the tune side
+  only, and it comes whether or not anything is proposed. Called by the
+  machinery outside any transaction; what it returns is ignored. Optional.
+  """
+  @callback walk(
+              golden_resource :: String.t(),
+              scope :: String.t(),
+              tenant :: term(),
+              rule_set :: map(),
+              snapshot :: map()
+            ) :: term()
+
+  @optional_callbacks options: 1, walk: 5
 end
