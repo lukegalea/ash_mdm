@@ -22,8 +22,32 @@ env:
   MIX_ENV: test
 
 jobs:
+  # Push to main only: a push whose git tree a green run of this workflow already
+  # tested (usually the pull request it came from) skips the suites
+  # (lukegalea/ci-kit tree-dedupe). Every other event runs in full, so a pull
+  # request's required checks never skip.
+  route:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ github.event_name == 'push' && steps.dedupe.outputs.skip || 'false' }}
+      vouching-run: ${{ steps.dedupe.outputs.vouching-run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: dedupe
+        uses: lukegalea/ci-kit/tree-dedupe@v1
+        with:
+          jobs-required: |
+            hex.audit + deps.audit
+            Iron laws judge
+            mix test
+
   test:
     name: mix test
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -65,6 +89,8 @@ jobs:
   # stay untouched.
   audit:
     name: hex.audit + deps.audit
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,6 +109,8 @@ jobs:
   # hit fails, and so does a baseline entry that no longer fires.
   iron-laws:
     name: Iron laws judge
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     env:
       MIX_ENV: dev
