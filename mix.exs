@@ -37,6 +37,8 @@ defmodule AshMdm.MixProject do
 
   defp deps do
     [
+      # Test-only: the static checks behind test/serial_files_guard_test.exs.
+      {:scoped_env, github: "lukegalea/scoped_env", tag: "v0.1.0", only: :test, runtime: false},
       # BIZEV-3/4 floors: temporal SourceRecord landing and the event ledger.
       {:ash, "~> 3.34"},
       {:ash_postgres, "~> 2.14"},
