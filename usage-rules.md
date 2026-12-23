@@ -4,10 +4,12 @@
 them on its own platform base — host policies, tenancy and audit govern
 natively; the package never assumes an actor model.
 
-- Six macros, each used inside the host's own `use Ash.Resource` module:
+- Eight macros, each used inside the host's own `use Ash.Resource` module:
   `use AshMdm.Resources, {:mapping, repo: ..., table: ..., tenant?: false}`,
   `{:match_rule_set, repo: ..., table: ...}`, `{:match_candidate, opts}` and
-  `{:match_rule_proposal, repo: ..., table: ..., rule_set: ..., source: ...}`.
+  `{:match_rule_proposal, repo: ..., table: ..., rule_set: ..., source: ...}`,
+  plus `:completeness_profile`, `:resolver`, `:attribute_gap` and
+  `:attribute_assertion` (each taking `repo:` and `table:`).
   `:mapping` and `:match_rule_set` own their `postgres` block (`:repo` and
   `:table` are required); `:match_candidate` ignores its options and emits no
   `postgres` block, so the host supplies the data layer config. Pass

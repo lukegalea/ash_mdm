@@ -1,0 +1,101 @@
+{
+  "status": {
+    "stage": "early",
+    "note": "0.1.0, git only. ash_enterprise runs its master data on it."
+  },
+  "spectrum": {
+    "rung": "declaration",
+    "note": "Mappings, match rules and survivorship are rules as data. Learned rules are candidates that a person activates."
+  },
+  "links": {
+    "domain_map": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/DOMAIN-MAP.md",
+    "spectrum": "https://github.com/lukegalea/ash_enterprise/blob/main/docs/manifesto/08-models-observe-declarations-decide.md#the-spectrum"
+  },
+  "works_with": [
+    {
+      "package": "ash_discrete_business_events",
+      "enables": "Keyed digests of emails and phone numbers that compare equal across landed events and mappings.",
+      "evidence": "lib/ash_mdm/digest.ex"
+    },
+    {
+      "package": "ash_provenance",
+      "enables": "Explanations of where a golden value or a match score came from, naming compared values only by digest.",
+      "evidence": "lib/ash_mdm/explain.ex"
+    },
+    {
+      "package": "ash_induction",
+      "enables": "The learner can propose match rules nobody wrote. Source-available licence, not open source.",
+      "evidence": "lib/ash_mdm/induction/proposers.ex"
+    },
+    {
+      "package": "ash_decisions",
+      "enables": "Match scores banded into admit, review or omit by a decision table, as ash_enterprise does.",
+      "evidence": "lib/ash_mdm/match.ex"
+    },
+    {
+      "package": "ash_bpmn",
+      "enables": "A steward review process for review-banded matches, as in ash_enterprise.",
+      "evidence": "lib/ash_mdm/resources.ex"
+    }
+  ],
+  "surfaces": [
+    {
+      "name": "`use AshMdm.Resources, {kind, opts}`",
+      "kind": "eight resource macros",
+      "evidence": "lib/ash_mdm/resources.ex"
+    },
+    {
+      "name": "`AshMdm.Mapping.Evaluator`, `Validator`",
+      "kind": "run and check a mapping",
+      "evidence": "lib/ash_mdm/mapping/evaluator.ex"
+    },
+    {
+      "name": "`AshMdm.Match`",
+      "kind": "deterministic and fuzzy match scoring",
+      "evidence": "lib/ash_mdm/match.ex"
+    },
+    {
+      "name": "`AshMdm.Survivorship`",
+      "kind": "which value wins a merge",
+      "evidence": "lib/ash_mdm/survivorship.ex"
+    },
+    {
+      "name": "`AshMdm.Learning`",
+      "kind": "match rule proposals from judged pairs",
+      "evidence": "lib/ash_mdm/learning.ex"
+    },
+    {
+      "name": "`AshMdm.Completeness`, `AshMdm.Resolution`",
+      "kind": "what a record lacks, and a plan to get it",
+      "evidence": "lib/ash_mdm/completeness.ex"
+    },
+    {
+      "name": "`AshMdm.Standardize`",
+      "kind": "the closed set of standardisers a match rule can name",
+      "evidence": "lib/ash_mdm/standardize.ex"
+    }
+  ],
+  "figures": [
+    {
+      "path": "docs/screenshots/mdm-import-mapping.png",
+      "alt": "A CSV import in ash_enterprise: each column is matched to a field of the person record, with an AI proposal button and \"Validate & activate\""
+    },
+    {
+      "path": "docs/screenshots/mdm-steward-queue.png",
+      "alt": "The review queue in ash_enterprise: a staged record beside the golden one, scored 0.89, with confirm, reject and unsure"
+    },
+    {
+      "path": "docs/screenshots/mdm-golden-lineage.png",
+      "alt": "The golden records table in ash_enterprise after an import: four people with their names and emails"
+    }
+  ],
+  "example": "test/match_learning_test.exs",
+  "limits": [
+    "It ships no screens and no policies. Your app supplies both.",
+    "Matching is deterministic and fuzzy. There is no probabilistic record linkage.",
+    "The learner only sees pairs people judged, so it knows nothing about pairs merged or left out without review. Audit a sample of those.",
+    "Without `ash_induction` the learner re-weighs and drops rules but invents none.",
+    "It plans how to fill a gap and runs no resolver. Running one is your app's code.",
+    "It needs PostgreSQL 18, and a fork of `ash_events` declared with `override: true` in your app."
+  ]
+}

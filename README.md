@@ -1,153 +1,144 @@
 # ash_mdm
 
-**Master data management for Ash: mappings as versioned data, deterministic
-matching, and a steward's queue — with no deploy between "new customer
-schema" and "running pipeline".**
-
-`ash_mdm` ships **resource macros**, not concrete resources: a host
-instantiates them on its own platform base — host policies, tenancy and
-audit govern natively, and the package never assumes an actor model.
-
-```elixir
-use AshEnterprise.Platform.Resource, domain: MyApp.Mdm, ownership: :organization_owned
-
-use AshMdm.Resources, {:mapping, repo: MyApp.Repo, table: "mdm_mappings", tenant?: true}
-```
-
-## What's in the box
-
-| Piece | Resource | One line |
-|---|---|---|
-| Mappings | `{:mapping, …}` | Versioned schema mappings (ingress + egress); draft → validate → activate; activation supersedes and nothing is overwritten |
-| Match rule sets | `{:match_rule_set, …}` | Deterministic matching as data — exact, fuzzy, overlap and conflict rules, guards on what else agreed, a weighted mean or independent evidence (`combine`), survivorship declared per attribute, unknown strategies refused at activation |
-| Match candidates | `{:match_candidate, …}` | (staged, golden) or (golden, golden) pairs, one canonical row per pair, with score and per-rule explanation, banded `admit/review/omit` by the host's own band table |
-| Match rule proposals | `{:match_rule_proposal, …}` | Better match rules learned from the pairs people judged, replayed over those pairs and measured on ones they were not learned from. A person activates or declines each one |
-| Completeness profiles | `{:completeness_profile, …}` | Versioned, per purpose: what each attribute of a golden needs and why, with total accounting at activation |
-| Resolvers | `{:resolver, …}` | Versioned declarations of how an attribute can be produced: a closed kind (`human`, `inference`, `judgment`, `evidence`, `enrichment`), what it produces and requires, a cost rank, and a reference the host runs. `AshMdm.Resolution.plan/3` turns gaps into planned, needs-input or no-route, and runs nothing |
-| Attribute gaps | `{:attribute_gap, …}` | A rebuildable row per golden and requirement holding inputs only; `gap_kind` says at read time whether it is missing, expired, stale or from an origin the purpose doesn't accept |
-| Attribute assertions | `{:attribute_assertion, …}` | Append-only statements of a golden's attribute values, each with its origin; `AshMdm.Assertions` folds them into values and per-attribute provenance |
-
-Supporting modules: `AshMdm.Mapping.Evaluator` (the rule fold),
-`AshMdm.Mapping.Validator` (the activate gate: total accounting with
-egress-aware path/target semantics, decode totality + injectivity — a
-declared `default` covers what a decode table lacks — required
-paths, cast compatibility), `AshMdm.Mapping.ContentHash` (SHA-256 over the
-canonical JSON of a mapping's rules, or a rule set's rules, survivorship and
-non-default `combine`), `AshMdm.Digest` (the keyed digest behind the `digest`
-mapping operator, for hosts that digest outside a mapping; it delegates to
-`ash_discrete_business_events`' implementation of the same contract),
-`AshMdm.Mapping.Diff` (what changed between two mapping versions, by target
-and field rule, as plain change maps a host can render or store),
-`AshMdm.Changes` (content hash, version chain, run
-validation, activation), `AshMdm.Validations.ValidSurvivorship` (declared
-survivorship must name real strategies), `AshMdm.Survivorship` (the
-survivorship fold), `AshMdm.Match` (the match scorer, live and
-replayed), `AshMdm.Match.Describe` (match rules in plain sentences),
-`AshMdm.Match.Comparisons` (how every field compared, kept for rules not yet
-written), `AshMdm.Learning` (which proposes better rules), `AshMdm.Tuning`
-(weights, or probabilities under `independent`, proposed from judged pairs),
-`AshMdm.Tuning.Split` (a deterministic tune/held-out split of judged pairs,
-and the held-out-only measure of a proposal),
-`AshMdm.Resolution` (the pure resolver planner),
-`AshMdm.Explain` (a golden value's and a match score's provenance on the
-[`ash_provenance`](https://github.com/lukegalea/ash_provenance) contract:
-PROV-DM steps and typed gaps, with compared values named only by keyed
-digests), `AshMdm.OriginRef` (the `origin_ref` keys every host reads the same
-way).
-
-## Rules that learn from people
-
-```text
-pair scored ──▶ a person decides ──▶ AshMdm.Learning ──▶ proposal ──▶ a person activates
-     ▲            (verdicts)         (nightly, say)     (in English)          │
-     └───────────────── new pairs, and waiting ones re-scored ◀───────────────┘
-```
-
-The learner re-weighs rules, drops ones whose agreement means nothing, and
-searches for evidence, conflicts and guards nobody wrote. It files a proposal
-only when the change does better on pairs it did not learn from by moving the
-*right* pairs, then measures it once on pairs set aside from the start. A
-proposal reads like this:
-
-```text
-New: A different region cuts the score to 40% of what it was.
-New: The same region is 97.9% evidence on its own.
-New: A different name cuts the score to 60% of what it was. Only when there is also the same email.
-```
-
-**No learned rule activates itself.** The sentences are computed from the rules
-(`AshMdm.Match.Describe`), so what a person approves is what runs.
-
-Two limits. People only judge pairs that were shown to them, so a proposal
-knows nothing about pairs the rules already merge or leave out: audit a random
-sample of those. And inventing rules needs the optional `ash_induction`
-dependency, **which has its own licence and is not MIT**; without it the
-learner re-weighs and drops.
-
-## The no-deploy guarantee
-
-Onboarding a new customer schema is **data**: land their source records,
-author a mapping version, validate it, activate it. The only things that
-require a release are a new third-party *adapter* (code) or a new canonical
-*entity* (migration) — mappings are data, and the evaluator reads them at
-runtime.
-
-## Fail-closed by construction
-
-- Mapping **targets** resolve against a host allowlist
-  (`config :ash_mdm, :allowed_targets`) — a mapping row can only point at
-  declared golden resources.
-- Rule **operators** come from a closed vocabulary; unknown ops refuse
-  validation.
-- **Activation** retires the predecessor and is audited like every other
-  write. Person-gating the activation (and the steward's confirm/reject) is
-  host policy — the package declares no policies of its own.
-- The machine `:update` on candidates cannot write person states
-  (`:confirmed`/`:rejected` ride their own gated actions).
-
-## The steward UI
-
-The host ships a full import → resolve → review flow at `/app/mdm/*`.
-
-![The import wizard's mapping step: the CSV's columns mapped onto the golden
-Person record by the AI proposal, with the active mappings listed as
-data.](docs/screenshots/mdm-import-mapping.png)
-
-Mapping a new customer schema is a draft the machine proposes and a person
-activates — never a release. Total accounting is the activation gate: every
-golden attribute is mapped, or explicitly unmapped with a because. A golden
-resource that exports `mdm_mapped_attributes/0` narrows that to the
-attributes its mappings govern.
-
-![The steward queue's side-by-side diff: the staged record's values against
-the golden's, with the survivorship winner highlighted — the golden's own
-values beat a fold.](docs/screenshots/mdm-steward-queue.png)
-
-Low-confidence matches wait here as person-gated decisions: **confirm**
-merges the staged record into the golden, **reject** keeps it a record of
-its own, and **unsure** records the verdict and leaves the candidate open
-for a senior steward.
-
-![The golden record surface after the import and the steward's confirm:
-the imported people are goldens of their own, and the confirmed match
-folded into its survivor.](docs/screenshots/mdm-golden-lineage.png)
-
-Merge lineage is data (`merged`/`master_id` plus the `SourceIdentity`
-XREF), so "where did this golden come from" is one query. Review-banded
-matches run the enterprise host's `mdm.steward_review` BPMN process
-(forkable per tenant), and banding itself is a DMN decision table; the
-import's land/stage/match stages are host code today. These are the
-host's screens — the package ships the engine, not the UI.
+<!-- SPDX-FileCopyrightText: 2026 Luke Galea -->
+<!-- SPDX-License-Identifier: MIT -->
 
 <!-- moduledoc -->
 
-## Status
+<!-- package-card:overview:start -->
 
-`0.1.x` — the MDM-0..6 build ([ADR 0050](https://github.com/lukegalea/ash_enterprise)
-in the enterprise host). Deterministic + fuzzy scoring banded by the host's
-DMN table; probabilistic linkage stays an escape hatch (see the host plan's
-Splink note).
+Master data management on Ash: map customer data onto golden records, match and merge duplicates with rules kept as data, and improve the rules from what people decide.
 
-## License
+- **Status:** early. 0.1.0, git only. ash_enterprise runs its master data on it.
+- **On the [spectrum](https://github.com/lukegalea/ash_enterprise/blob/main/docs/manifesto/08-models-observe-declarations-decide.md#the-spectrum):** a rule, a decision table or a constraint. Mappings, match rules and survivorship are rules as data. Learned rules are candidates that a person activates.
+- **Where it fits:** [the domain map](https://github.com/lukegalea/ash_enterprise/blob/main/docs/DOMAIN-MAP.md).
 
-MIT — see `LICENSES/` and `REUSE.toml`.
+<!-- package-card:overview:end -->
+
+## The idea in thirty seconds
+
+The package ships **resource macros**, not finished resources. Your app builds each one on its own Ash resource, so your
+policies, tenancy and audit apply:
+
+```elixir
+defmodule MyApp.Mdm.Mapping do
+  use Ash.Resource, domain: MyApp.Mdm, data_layer: AshPostgres.DataLayer
+
+  use AshMdm.Resources, {:mapping, repo: MyApp.Repo, table: "mdm_mappings"}
+end
+```
+
+A mapping's rules are data. The evaluator folds them over a source record:
+
+```elixir
+rules = [%{"path" => "email", "target" => "email", "op" => "trim", "args" => %{}}]
+
+AshMdm.Mapping.Evaluator.run(rules, %{"email" => "  a@b.c "})
+#=> {:ok, %{"email" => "a@b.c"}}
+```
+
+A new customer schema is then data too: land its records, write a mapping version, validate it, activate it. A new
+source adapter or a new golden resource still needs a release.
+
+<!-- moduledoc -->
+
+## Why it refuses
+
+- A mapping can only target a resource listed in `config :ash_mdm, :allowed_targets`. With no list, validation fails.
+- Rule operators are a closed set. An unknown operator fails validation.
+- A candidate's plain `:update` cannot set `:confirmed` or `:rejected`. Those are a person's actions, which you gate.
+- The package declares no policies. Who may activate a version or confirm a match is your app's policy.
+
+## Installation
+
+Not yet on Hex. As git dependencies:
+
+```elixir
+def deps do
+  [
+    {:ash_mdm, github: "lukegalea/ash_mdm"},
+    # ash_mdm depends on ash_discrete_business_events, which needs this fork.
+    # An override only counts in your app's own mix.exs.
+    {:ash_events, github: "lukegalea/ash_events", branch: "main-no-rollback", override: true}
+  ]
+end
+```
+
+It needs Elixir `~> 1.20`, ash `~> 3.39`, ash_postgres `~> 2.14` and PostgreSQL 18.
+
+To have the learner invent new match rules, also add `{:ash_induction, github: "lukegalea/ash_induction"}`.
+**Read its [licence](https://github.com/lukegalea/ash_induction/blob/main/LICENSES/LicenseRef-Individual-Use-1.0.txt)
+first: ash_induction is source-available, not open source.** Individuals may use it for study, evaluation and research,
+not in production. Organisations may only read it without a separate written licence.
+
+## Works with
+
+<!-- package-card:works-with:start -->
+
+| With | You get | How it arrives | Where they join |
+|---|---|---|---|
+| `ash_discrete_business_events` | Keyed digests of emails and phone numbers that compare equal across landed events and mappings. | required dependency | [code](lib/ash_mdm/digest.ex) |
+| `ash_provenance` | Explanations of where a golden value or a match score came from, naming compared values only by digest. | required dependency | [code](lib/ash_mdm/explain.ex) |
+| `ash_induction` | The learner can propose match rules nobody wrote. Source-available licence, not open source. | optional dependency | [code](lib/ash_mdm/induction/proposers.ex) |
+| `ash_decisions` | Match scores banded into admit, review or omit by a decision table, as ash_enterprise does. | joined by the host, or by the other package | [code](lib/ash_mdm/match.ex) |
+| `ash_bpmn` | A steward review process for review-banded matches, as in ash_enterprise. | joined by the host, or by the other package | [code](lib/ash_mdm/resources.ex) |
+
+<!-- package-card:works-with:end -->
+
+## What it adds
+
+<!-- package-card:surfaces:start -->
+
+| Surface | Kind |
+|---|---|
+| [`use AshMdm.Resources, {kind, opts}`](lib/ash_mdm/resources.ex) | eight resource macros |
+| [`AshMdm.Mapping.Evaluator`, `Validator`](lib/ash_mdm/mapping/evaluator.ex) | run and check a mapping |
+| [`AshMdm.Match`](lib/ash_mdm/match.ex) | deterministic and fuzzy match scoring |
+| [`AshMdm.Survivorship`](lib/ash_mdm/survivorship.ex) | which value wins a merge |
+| [`AshMdm.Learning`](lib/ash_mdm/learning.ex) | match rule proposals from judged pairs |
+| [`AshMdm.Completeness`, `AshMdm.Resolution`](lib/ash_mdm/completeness.ex) | what a record lacks, and a plan to get it |
+| [`AshMdm.Standardize`](lib/ash_mdm/standardize.ex) | the closed set of standardisers a match rule can name |
+
+<!-- package-card:surfaces:end -->
+
+## See it working
+
+<!-- package-card:journeys:start -->
+
+![A CSV import in ash_enterprise: each column is matched to a field of the person record, with an AI proposal button and "Validate & activate"](docs/screenshots/mdm-import-mapping.png)
+
+![The review queue in ash_enterprise: a staged record beside the golden one, scored 0.89, with confirm, reject and unsure](docs/screenshots/mdm-steward-queue.png)
+
+![The golden records table in ash_enterprise after an import: four people with their names and emails](docs/screenshots/mdm-golden-lineage.png)
+
+A worked example that CI runs: [`test/match_learning_test.exs`](test/match_learning_test.exs).
+
+<!-- package-card:journeys:end -->
+
+## What it does not do
+
+<!-- package-card:limits:start -->
+
+- It ships no screens and no policies. Your app supplies both.
+- Matching is deterministic and fuzzy. There is no probabilistic record linkage.
+- The learner only sees pairs people judged, so it knows nothing about pairs merged or left out without review. Audit a sample of those.
+- Without `ash_induction` the learner re-weighs and drops rules but invents none.
+- It plans how to fill a gap and runs no resolver. Running one is your app's code.
+- It needs PostgreSQL 18, and a fork of `ash_events` declared with `override: true` in your app.
+
+<!-- package-card:limits:end -->
+
+## Guides
+
+- [What is in the package](docs/pieces.md): the eight resource macros and the supporting modules.
+- [Rules that learn from people](docs/learning.md): how proposals are made and measured.
+- [The steward screens in ash_enterprise](docs/screens.md): import, review queue and golden records.
+- [Usage rules](usage-rules.md): rules for coding agents and hosts.
+
+## Development
+
+`mix test` needs PostgreSQL 18. CI is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+## Licence
+
+MIT: see `LICENSES/` and `REUSE.toml`. The optional `ash_induction` dependency has its own, restricted licence.

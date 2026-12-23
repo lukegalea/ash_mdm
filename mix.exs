@@ -16,11 +16,8 @@ defmodule AshMdm.MixProject do
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       description: """
-      Master data management machinery for Ash: versioned schema mappings as
-      data, deterministic entity resolution with rules-as-data, survivorship
-      and non-destructive merge over golden records. Resource macros in the
-      ash_discrete_business_events style — the host instantiates them on its
-      own platform base and keeps its own policies.
+      Master data management on Ash: map customer data onto golden records, match and merge duplicates with rules kept
+      as data, and improve the rules from what people decide.
       """,
       source_url: @source_url,
       deps: deps(),
