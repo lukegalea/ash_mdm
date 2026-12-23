@@ -7,8 +7,8 @@ SPDX-License-Identifier: MIT
 
 The package ships no screens. ash_enterprise has an import, resolve and review flow at `/app/mdm/*`, built on it.
 
-![The import wizard's mapping step: each CSV column matched to a field of the person
-record, an AI proposal button, and the active mapping listed as data.](screenshots/mdm-import-mapping.png)
+![The import wizard's mapping step: two CSV columns matched to fields of the person
+record and one left unmapped, an AI proposal button, and the active mapping listed as data.](screenshots/mdm-import-mapping.png)
 
 Mapping a new customer schema is a draft the machine proposes and a person
 activates — never a release. Total accounting is the activation gate: every

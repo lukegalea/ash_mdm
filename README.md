@@ -58,7 +58,7 @@ def deps do
   [
     {:ash_mdm, github: "lukegalea/ash_mdm"},
     # ash_mdm depends on ash_discrete_business_events, which needs this fork.
-    # An override only counts in your app's own mix.exs.
+    # Declared here, it also wins over packages that ask for the Hex release.
     {:ash_events, github: "lukegalea/ash_events", branch: "main-no-rollback", override: true}
   ]
 end
@@ -66,10 +66,13 @@ end
 
 It needs Elixir `~> 1.20`, ash `~> 3.39`, ash_postgres `~> 2.14` and PostgreSQL 18.
 
+`ash_discrete_business_events` brings `ash_open_lineage`, which brings `scoped_env` at tag `v0.1.0`. If another package in your app asks for a different tag
+(`ash_a2ui` and `ash_agent` do), declare `scoped_env` yourself with `override: true`.
+
 To have the learner invent new match rules, also add `{:ash_induction, github: "lukegalea/ash_induction"}`.
 **Read its [licence](https://github.com/lukegalea/ash_induction/blob/main/LICENSES/LicenseRef-Individual-Use-1.0.txt)
 first: ash_induction is source-available, not open source.** Individuals may use it for study, evaluation and research,
-not in production. Organisations may only read it without a separate written licence.
+not in production and not on data about other real people. Organisations may only read it without a separate written licence.
 
 ## Works with
 
@@ -105,7 +108,7 @@ not in production. Organisations may only read it without a separate written lic
 
 <!-- package-card:journeys:start -->
 
-![A CSV import in ash_enterprise: each column is matched to a field of the person record, with an AI proposal button and "Validate & activate"](docs/screenshots/mdm-import-mapping.png)
+![A CSV import in ash_enterprise: two columns matched to fields of the person record and one left unmapped, with an AI proposal button and "Validate & activate"](docs/screenshots/mdm-import-mapping.png)
 
 ![The review queue in ash_enterprise: a staged record beside the golden one, scored 0.89, with confirm, reject and unsure](docs/screenshots/mdm-steward-queue.png)
 

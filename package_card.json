@@ -78,7 +78,7 @@
   "figures": [
     {
       "path": "docs/screenshots/mdm-import-mapping.png",
-      "alt": "A CSV import in ash_enterprise: each column is matched to a field of the person record, with an AI proposal button and \"Validate & activate\""
+      "alt": "A CSV import in ash_enterprise: two columns matched to fields of the person record and one left unmapped, with an AI proposal button and \"Validate & activate\""
     },
     {
       "path": "docs/screenshots/mdm-steward-queue.png",
