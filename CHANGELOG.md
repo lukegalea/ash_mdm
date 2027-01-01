@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Security
+
+- Lock ash 3.43.2 and mint 1.12.2 for this repository's own builds, past their published advisories. The
+  requirements in `mix.exs` are unchanged: a host takes the fixes in its own lock.
+
 ### Added
 
 - `AshMdm.Induction.Separate`: the `:induce` search also tries rules that read
