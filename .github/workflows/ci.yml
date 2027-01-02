@@ -67,6 +67,8 @@ jobs:
       POSTGRES_HOST: localhost
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the usage rules check compares with the base branch
       - uses: erlef/setup-beam@v1
         with:
           elixir-version: "1.20.4"
@@ -79,6 +81,11 @@ jobs:
           key: mix-${{ runner.os }}-${{ hashFiles('mix.lock') }}
           restore-keys: mix-${{ runner.os }}-
       - run: mix deps.get
+      # A module or task the usage rules name must exist, and a change to what lib/
+      # offers its callers comes with a change to usage-rules.md, or a commit
+      # trailer saying why not. A copy of lukegalea/ci-kit usage-rules-check: fix it there.
+      # Here because this job is required to merge.
+      - run: scripts/check-usage-rules
       - run: mix compile --warnings-as-errors
       - run: mix test
 

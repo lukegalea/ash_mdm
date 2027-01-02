@@ -75,14 +75,15 @@ natively; the package never assumes an actor model.
   scopes. A host that already owns the table needs a migration: add `scope`
   (text, not null, default `''`) and rebuild the one-active index with it.
 - Survivorship is data on the match rule set, with a closed strategy set:
-  `most_recent`, `source_rank`, `most_complete`, `non_null` (the default) and
-  `steward_override` (`AshMdm.Survivorship.strategies/0`). `:activate` refuses
-  a rule set whose survivorship names any other strategy. `source_rank` needs
+  `most_recent`, `source_rank`, `origin_rank`, `most_complete`, `non_null`
+  (the default) and `steward_override` (`AshMdm.Survivorship.strategies/0`).
+  `:activate` refuses a rule set whose survivorship names any other strategy.
+  `source_rank` needs
   a real source per candidate: a host folding golden records with no per-field
   source lineage cannot supply one and should refuse the merge, not pass
   placeholder source names (they tie, and the first record wins silently).
-- Survivorship also has `origin_rank`, which ranks by where a statement came
-  from. It has no default order: `:activate` refuses it without an
+- `origin_rank` ranks by where a statement came from. It has no default
+  order: `:activate` refuses it without an
   `origin_rank` list of kinds from `AshMdm.Assertions.rankable_origin_kinds/0`.
 - `{:attribute_assertion, repo: ..., table: ..., tenant?: false,
   sensitive_value?: false}` is one append-only row per statement that an
